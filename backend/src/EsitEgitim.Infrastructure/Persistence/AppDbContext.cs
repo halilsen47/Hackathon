@@ -32,6 +32,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         // SQL Server "multiple cascade paths" hatasını önlemek için kullanıcıya
         // bağlı domain ilişkilerinde silme kısıtlanır. Kullanıcılar silinmez,
         // moderasyonda IsBanned ile devre dışı bırakılır.
+        // Domain entity'lerinin Guid Id'leri uygulamada üretilir (Guid.NewGuid()).
+        // ValueGeneratedNever olmadan EF Core, takip edilen bir üst kaydın
+        // koleksiyonuna eklenen yeni kayıtları "mevcut" sanıp INSERT yerine
+        // UPDATE gönderir ve DbUpdateConcurrencyException fırlatır.
+        foreach (var entity in builder.Model.GetEntityTypes()
+                     .Where(e => e.ClrType.Namespace == typeof(AppUser).Namespace && e.ClrType != typeof(AppUser)))
+        {
+            var key = entity.FindPrimaryKey();
+            if (key is { Properties: [{ Name: "Id", ClrType: var t } keyProp] } && t == typeof(Guid))
+                keyProp.ValueGenerated = Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never;
+        }
+
         var cascadeAllowed = new[] { typeof(StudentProfile), typeof(VolunteerProfile) };
         foreach (var fk in builder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
         {

@@ -48,7 +48,31 @@ dotnet ef migrations add <Ad> -p src/EsitEgitim.Infrastructure -s src/EsitEgitim
 | emre.ogrenci@demo.local | Student | 12. sınıf, bölüm kararsızı |
 | bagisci@demo.local | Donor | |
 
-## Mevcut endpoint'ler
+## Endpoint'ler
 
-- `GET /api/curriculum?level=&grade=&subject=`
-- `GET /api/curriculum/subjects?level=`
+Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini yapıştırın.
+
+| Metot | Yol | Yetki | Açıklama |
+|---|---|---|---|
+| POST | `/api/auth/register/student` | herkes | Öğrenci kaydı, token döner |
+| POST | `/api/auth/register/volunteer` | herkes | Gönüllü kaydı → `Pending` (admin onayı gerekir) |
+| POST | `/api/auth/register/donor` | herkes | Bağışçı kaydı |
+| POST | `/api/auth/login` | herkes | Giriş, token döner |
+| GET | `/api/auth/me` | giriş yapmış | Kullanıcı + gönüllü onay durumu |
+| GET/PUT | `/api/students/me` | Student | Öğrenci profili |
+| GET/PUT | `/api/volunteers/me` | Volunteer | Gönüllü profili, yetkinlik ve müsaitlik |
+| GET | `/api/volunteers?level=&subject=&mentorshipField=&onlyAvailable=` | giriş yapmış | Onaylı gönüllü arama |
+| GET | `/api/volunteers/{id}` | giriş yapmış | Gönüllünün herkese açık profili |
+| GET | `/api/admin/volunteers?status=Pending` | Admin | Onay bekleyen başvurular |
+| GET | `/api/admin/volunteers/{id}` | Admin | Başvuru detayı |
+| POST | `/api/admin/volunteers/{id}/approve` \| `reject` \| `suspend` | Admin | Karar (isteğe bağlı gövde: `{ "note": "..." }`) |
+| GET | `/api/curriculum?level=&grade=&subject=` | herkes | Müfredat konuları |
+| GET | `/api/curriculum/subjects?level=` | herkes | Ders adları |
+
+### Kurallar
+- Hatalar ProblemDetails biçiminde döner; doğrulama hatalarında `errors` alanı alan bazlı mesaj içerir.
+- Gönüllü kaydında en az bir yetkinlik ve bir müsaitlik dilimi zorunlu. Ders adı müfredatta o kademede bulunmalı; saatler `"HH:mm"`, aynı gün içinde çakışamaz.
+- Öğrenci sınıfı kademeyle uyumlu olmalı (İlkokul 1-4, Ortaokul 5-8, Lise 9-12).
+- Onay akışı: `Pending → Approved | Rejected`, `Approved → Suspended`, `Rejected | Suspended → Approved`. Askıya alınan gönüllü `Offline` olur ve aramalardan düşer.
+- Güvenlik: auth uçlarında IP başına dakikada 10 istek (429); 5 hatalı şifrede hesap 5 dk kilitlenir (423).
+- `ApprovedVolunteer` yetki politikası (`[Authorize(Policy = Policies.ApprovedVolunteer)]`) yalnızca onaylı gönüllüleri geçirir ve durumu her istekte veritabanından okur; kuyruk/çağrı uçları bunu kullanacak.

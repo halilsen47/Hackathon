@@ -102,7 +102,6 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.AvailabilitySlot", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("DayOfWeek")
@@ -130,7 +129,6 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.Complaint", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("AdminNote")
@@ -217,7 +215,6 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.DonationNeed", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("Category")
@@ -259,7 +256,6 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.DonationPledge", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
@@ -296,7 +292,6 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.PrivateRequest", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
@@ -344,7 +339,6 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.PrivateRequestProposal", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
@@ -379,7 +373,6 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.QuestionOffer", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime?>("ExpiresAt")
@@ -421,7 +414,6 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.QuestionRequest", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<double?>("AnalysisConfidence")
@@ -467,7 +459,6 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.Rating", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Comment")
@@ -507,7 +498,6 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.Session", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("Capacity")
@@ -617,7 +607,6 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.VolunteerExpertise", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("Kind")
