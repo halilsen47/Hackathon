@@ -68,7 +68,12 @@ src/
 - Kalem çizgisi çizilirken 100 ms'de bir aynı `id` ile gönderilir, karşı taraf canlı görür. Uzun çizgi 16 KB sınırını aşmasın diye parçalara bölünür.
 - Odaya geç giren ya da sayfayı yenileyen kişi tahtanın son halini `JoinSession` anlık görüntüsünden alır.
 
+## Görüntü ve altyazı
+
+- **Görüntü:** `components/JitsiFrame.tsx`, Jitsi IFrame API ile çalışır. Ekrandan çıkarken `hangup` + `dispose` çağrılır, böylece odada "hayalet" katılımcı kalmaz. Not: meet.jit.si sayfaya gömülü görüşmeleri 5 dakikayla sınırlıyor. Uzun demo için JaaS (8x8.vc) gibi bir alternatif gerekebilir. `meetingUrl`'ü backend üretiyor.
+- **Altyazı:** Altyazı isteyen bir öğrenci varsa (`captionsEnabled`) eğitmenin tarayıcısı konuşmayı Web Speech API ile metne çevirir (`lib/useSpeechCaptions.ts`, `tr-TR`, yalnızca Chrome/Edge) ve `SendCaption` ile odaya yollar. Ara sonuçlar 300 ms'de bir gönderilir. Öğrencide büyük, yüksek kontrastlı şerit gösterilir, ara sonuç sarı renktedir.
+- **Konuşma hızı uyarısı:** `paceWarning` gelince eğitmenin ekranının üstünde 5 sn'lik sarı bant çıkar.
+
 ## Sıradaki işler
 
-- Canlı altyazı (Web Speech API → `SendCaption`) ve `paceWarning` uyarısı. Backend hazır, oturum odasındaki şerit yer tutucu.
 - Puanlama ve açık dersler: backend hazır. Birebir talep, rezervasyon, bağış ve şikayet: backend bekleniyor.

@@ -1,7 +1,7 @@
 // Canlı oturum odası (frontend-guide §5 "Canlı oturum odası"): katılma, tahta senkronu, kalem yetkisi.
 // Oda anlık soru oturumu ve açık ders için aynıdır; sessionId ile çalışır.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DrawableOp, RoomMember, RoomSnapshot, WhiteboardOp } from "../api/types";
+import type { Caption, DrawableOp, PaceWarning, RoomMember, RoomSnapshot, WhiteboardOp } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { applyOp, buildBoard } from "../lib/whiteboard";
 import { hubErrorMessage, useHubEvent, useHubInvoke, useRealtimeState } from "./RealtimeContext";
@@ -21,7 +21,18 @@ export interface LiveRoom {
   draw: (op: WhiteboardOp) => void;
   /** Yalnızca eğitmen: öğrenciye kalem ver / geri al. */
   setDrawPermission: (studentId: string, canDraw: boolean) => Promise<void>;
+  /** Kesinleşmiş altyazılar (son 50) ve konuşulmakta olan ara sonuç. */
+  captions: Caption[];
+  interim: Caption | null;
+  /** Konuşma tanımanın ürettiği metni odaya gönderir (ara sonuçlar seyreltilir). */
+  sendCaption: (text: string, isFinal: boolean, latencyMs: number | null) => void;
+  /** Eğitmene "yavaşlayın" uyarısı; birkaç saniye sonra kendiliğinden kalkar. */
+  paceWarning: PaceWarning | null;
 }
+
+const MAX_CAPTIONS = 50;
+const INTERIM_EVERY_MS = 300; // sunucu sınırı: saniyede 5 altyazı
+const PACE_BANNER_MS = 5000;
 
 export function useLiveRoom(sessionId: string | null): LiveRoom {
   const { user } = useAuth();
@@ -33,7 +44,11 @@ export function useLiveRoom(sessionId: string | null): LiveRoom {
   const [canDraw, setCanDraw] = useState(false);
   const [ended, setEnded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [captions, setCaptions] = useState<Caption[]>([]);
+  const [interim, setInterim] = useState<Caption | null>(null);
+  const [paceWarning, setPaceWarning] = useState<PaceWarning | null>(null);
   const joinedFor = useRef<string | null>(null);
+  const lastInterimSent = useRef(0);
 
   const join = useCallback(async () => {
     if (!sessionId) return;
@@ -44,6 +59,7 @@ export function useLiveRoom(sessionId: string | null): LiveRoom {
       setMembers(s.members);
       setCanDraw(s.canDraw);
       setBoard(buildBoard(s.whiteboard)); // geç katılan da tahtanın son halini görür
+      setCaptions(s.captions.filter((c) => c.isFinal).slice(-MAX_CAPTIONS));
       setError(null);
     } catch (err) {
       joinedFor.current = null;
@@ -79,6 +95,24 @@ export function useLiveRoom(sessionId: string | null): LiveRoom {
   useHubEvent("drawPermissionChanged", (e) => {
     if (e.sessionId === sessionId && e.studentId === user?.id) setCanDraw(e.canDraw);
   });
+  useHubEvent("captionReceived", (c) => {
+    if (c.sessionId !== sessionId) return;
+    if (c.isFinal) {
+      setCaptions((list) => [...list, c].slice(-MAX_CAPTIONS));
+      setInterim((cur) => (cur?.speakerId === c.speakerId ? null : cur));
+    } else {
+      setInterim(c);
+    }
+  });
+  useHubEvent("paceWarning", (w) => {
+    if (w.sessionId === sessionId) setPaceWarning(w);
+  });
+  useEffect(() => {
+    if (!paceWarning) return;
+    const id = window.setTimeout(() => setPaceWarning(null), PACE_BANNER_MS);
+    return () => window.clearTimeout(id);
+  }, [paceWarning]);
+
   useHubEvent("sessionEnded", (e) => {
     if (e.sessionId === sessionId) setEnded(true);
   });
@@ -98,6 +132,25 @@ export function useLiveRoom(sessionId: string | null): LiveRoom {
     }
   }, [invoke, sessionId]);
 
+  const sendCaption = useCallback((text: string, isFinal: boolean, latencyMs: number | null) => {
+    if (!sessionId || !user) return;
+    const now = performance.now();
+    if (!isFinal && now - lastInterimSent.current < INTERIM_EVERY_MS) return;
+    lastInterimSent.current = isFinal ? 0 : now;
+
+    // Gönderen kendi altyazısını sunucudan geri almaz: kendi ekranına kendisi ekler.
+    const mine: Caption = {
+      sessionId, speakerId: user.id, speakerName: user.fullName, text, isFinal, at: new Date().toISOString(),
+    };
+    if (isFinal) { setCaptions((l) => [...l, mine].slice(-MAX_CAPTIONS)); setInterim(null); }
+    else setInterim(mine);
+
+    invoke("SendCaption", sessionId, text, isFinal, latencyMs).catch((err) => {
+      const msg = hubErrorMessage(err);
+      if (!/çok sık/i.test(msg)) setError(msg); // seyrek oran aşımı sessizce geçilir
+    });
+  }, [invoke, sessionId, user]);
+
   return {
     joined: snap !== null,
     isHost: snap?.role === "Volunteer",
@@ -110,5 +163,9 @@ export function useLiveRoom(sessionId: string | null): LiveRoom {
     clearError: () => setError(null),
     draw,
     setDrawPermission,
+    captions,
+    interim,
+    sendCaption,
+    paceWarning,
   };
 }
