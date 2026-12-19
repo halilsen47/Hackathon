@@ -5,8 +5,8 @@ import * as signalR from "@microsoft/signalr";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { API_URL, tokenStore } from "../api/http";
 import type {
-  Caption, IncomingOffer, LessonEvent, OfferWithdrawnEvent, PaceWarning, PresenceChangedEvent,
-  Question, RoomMember, WhiteboardOp,
+  Caption, IncomingOffer, LessonEvent, Need, OfferWithdrawnEvent, PaceWarning, PresenceChangedEvent,
+  PrivateRequest, Question, RoomMember, WhiteboardOp,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 
@@ -18,6 +18,8 @@ export interface HubEvents {
   presenceChanged: PresenceChangedEvent;
   lessonStarted: LessonEvent;
   lessonCancelled: LessonEvent;
+  privateRequestUpdated: PrivateRequest;
+  donationUpdated: Need;
   // Canlı oturum odası
   roomMembers: { sessionId: string; members: RoomMember[] };
   captionReceived: Caption;
@@ -33,6 +35,7 @@ type Listener<K extends EventName> = (payload: HubEvents[K]) => void;
 
 const SERVER_EVENTS: Exclude<EventName, "reconnected">[] = [
   "questionOffered", "offerWithdrawn", "questionUpdated", "presenceChanged", "lessonStarted", "lessonCancelled",
+  "privateRequestUpdated", "donationUpdated",
   "roomMembers", "captionReceived", "whiteboardOp", "drawPermissionChanged", "paceWarning", "sessionEnded",
 ];
 

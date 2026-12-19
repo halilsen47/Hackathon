@@ -6,6 +6,9 @@ import type {
   AvailabilityInput, EducationLevel, ExpertiseInput, StudentProfile, VolunteerProfile,
 } from "../api/types";
 import { AvailabilityEditor, ExpertiseEditor } from "../components/VolunteerFields";
+import { Rating, ReviewList } from "../components/VolunteerSummary";
+import { useAuth } from "../auth/AuthContext";
+import { useAsync } from "../lib/useAsync";
 import { cleanExpertises } from "../lib/expertise";
 import { Alert, Badge, Button, Card, Checkbox, Field, Input, PageHeader, Select, Spinner, Textarea } from "../components/ui";
 import { LEVELS, approvalLabel, gradesFor, levelLabel } from "../lib/format";
@@ -92,6 +95,8 @@ export function VolunteerProfilePage() {
   const [availability, setAvailability] = useState<AvailabilityInput[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const { run, busy, message, fe, error } = useSave();
+  const { user } = useAuth();
+  const reviews = useAsync(() => (user ? volunteerApi.reviews(user.id, 1, 20) : Promise.resolve(null)), [user?.id]);
 
   function fill(v: VolunteerProfile) {
     setP(v);
@@ -137,7 +142,7 @@ export function VolunteerProfilePage() {
             <Field label="Meslek" error={fe("Occupation")} className="sm:col-span-2">
               <Input value={form.occupation} onChange={(e) => set({ occupation: e.target.value })} />
             </Field>
-            <Field label="Hakkımda" error={fe("Bio")} className="sm:col-span-2">
+            <Field label="Hakkımda" error={fe("Bio")} hint="Kendinizi ve nasıl anlattığınızı birkaç cümleyle yazın; yapay zeka eşleştirmesi bunu da kullanır." className="sm:col-span-2">
               <Textarea value={form.bio} onChange={(e) => set({ bio: e.target.value })} />
             </Field>
           </div>
@@ -146,6 +151,13 @@ export function VolunteerProfilePage() {
           {message && <Alert tone={message.ok ? "green" : "rose"}>{message.text}</Alert>}
           <Button type="submit" loading={busy}>Kaydet</Button>
         </form>
+      </Card>
+      <Card className="mt-6">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold text-stone-900">Değerlendirmelerim</h2>
+          <Rating avg={p.ratingAverage} count={p.ratingCount} />
+        </div>
+        <ReviewList data={reviews.data?.items} />
       </Card>
     </div>
   );

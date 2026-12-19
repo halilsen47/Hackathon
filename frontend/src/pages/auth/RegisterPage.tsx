@@ -163,7 +163,7 @@ function VolunteerForm() {
         <Field label="Meslek (isteğe bağlı)" error={fe("Occupation")} className="sm:col-span-2">
           <Input value={v.occupation} onChange={(e) => set({ occupation: e.target.value })} placeholder="Örn. Yazılım mühendisi" />
         </Field>
-        <Field label="Kısaca kendinizden bahsedin (isteğe bağlı)" error={fe("Bio")} className="sm:col-span-2">
+        <Field label="Kısaca kendinizden bahsedin (isteğe bağlı)" error={fe("Bio")} hint="Kendinizi ve nasıl anlattığınızı birkaç cümleyle yazın; yapay zeka eşleştirmesi bunu da kullanır." className="sm:col-span-2">
           <Textarea value={v.bio} onChange={(e) => set({ bio: e.target.value })} />
         </Field>
       </div>

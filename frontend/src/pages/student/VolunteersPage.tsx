@@ -3,9 +3,11 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { volunteerApi, type VolunteerSearch } from "../../api/endpoints";
 import { errorMessage } from "../../api/http";
-import type { EducationLevel, PagedResult, VolunteerPublic } from "../../api/types";
-import { AvailabilityList, ExpertiseBadges, Rating } from "../../components/VolunteerSummary";
-import { Alert, Badge, Button, Card, Checkbox, ComingSoon, EmptyState, Field, Input, PageHeader, Select, Spinner } from "../../components/ui";
+import type { EducationLevel, ExpertiseKind, PagedResult, VolunteerPublic } from "../../api/types";
+import { AvailabilityList, ExpertiseBadges, Rating, ReviewList } from "../../components/VolunteerSummary";
+import { useAsync } from "../../lib/useAsync";
+import { RequestDialog } from "../RequestsPages";
+import { Alert, Badge, Button, Card, Checkbox, EmptyState, Field, Input, PageHeader, Select, Spinner } from "../../components/ui";
 import { LEVELS, levelLabel, presenceLabel } from "../../lib/format";
 import { useSubjects } from "../../lib/useCurriculum";
 
@@ -108,6 +110,8 @@ export function VolunteerDetailPage() {
   const { id = "" } = useParams();
   const [v, setV] = useState<VolunteerPublic | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [request, setRequest] = useState<ExpertiseKind | null>(null);
+  const reviews = useAsync(() => volunteerApi.reviews(id, 1, 20), [id]);
 
   useEffect(() => {
     volunteerApi.get(id).then(setV).catch((e) => setError(errorMessage(e)));
@@ -115,6 +119,8 @@ export function VolunteerDetailPage() {
 
   if (error) return <Alert>{error}</Alert>;
   if (!v) return <Spinner label="Yükleniyor" />;
+  const canCurriculum = v.expertises.some((e) => e.kind === "Curriculum");
+  const canMentor = v.expertises.some((e) => e.kind === "Mentorship");
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -133,23 +139,24 @@ export function VolunteerDetailPage() {
         </div>
         {v.bio && <p className="mt-4 text-stone-700">{v.bio}</p>}
         <div className="mt-5"><ExpertiseBadges items={v.expertises} /></div>
+        <div className="mt-5 flex flex-wrap gap-2">
+          {canCurriculum && <Button onClick={() => setRequest("Curriculum")}>Birebir ders iste</Button>}
+          {canMentor && <Button variant={canCurriculum ? "secondary" : "primary"} onClick={() => setRequest("Mentorship")}>Mentorluk görüşmesi iste</Button>}
+        </div>
       </Card>
 
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-6 sm:grid-cols-[1fr_2fr]">
         <Card>
           <h2 className="mb-3 font-semibold text-stone-900">Müsait olduğu saatler</h2>
           <AvailabilityList items={v.availability} />
         </Card>
         <Card>
-          <h2 className="font-semibold text-stone-900">Birebir ders iste</h2>
-          <p className="mt-2 text-sm text-stone-500">Tarih ve saat önererek özel ders ya da mentorluk görüşmesi isteyebileceksin.</p>
-          {/* TODO(backend): birebir talep + karşı teklif endpoint'leri (adım 6) */}
-          <div className="mt-4 flex items-center gap-3">
-            <Button disabled>Talep gönder</Button>
-            <ComingSoon>birebir talep</ComingSoon>
-          </div>
+          <h2 className="mb-3 font-semibold text-stone-900">Yorumlar</h2>
+          <ReviewList data={reviews.data?.items} />
         </Card>
       </div>
+
+      {request && <RequestDialog target={v} kind={request} onClose={() => setRequest(null)} />}
     </div>
   );
 }

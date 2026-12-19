@@ -1,6 +1,6 @@
-import type { Availability, Expertise } from "../api/types";
-import { DAYS, dayLabel, levelLabel } from "../lib/format";
-import { Badge } from "./ui";
+import type { Availability, Expertise, VolunteerReview } from "../api/types";
+import { DAYS, dayLabel, formatDateTime, levelLabel, sessionTypeLabel } from "../lib/format";
+import { Badge, StarRating } from "./ui";
 
 export function ExpertiseBadges({ items }: { items: Expertise[] }) {
   return (
@@ -36,4 +36,22 @@ export function Rating({ avg, count }: { avg: number; count: number }) {
   return count
     ? <span className="text-sm text-stone-700">★ {avg.toFixed(1)} <span className="text-stone-400">({count})</span></span>
     : <span className="text-sm text-stone-400">Henüz puan yok</span>;
+}
+
+export function ReviewList({ data }: { data: VolunteerReview[] | undefined }) {
+  if (!data) return <p className="text-sm text-stone-500">Yükleniyor…</p>;
+  if (!data.length) return <p className="text-sm text-stone-500">Henüz yorum yok.</p>;
+  return (
+    <ul className="divide-y divide-stone-100">
+      {data.map((r, i) => (
+        <li key={i} className="py-3 first:pt-0">
+          <div className="flex items-center justify-between gap-2">
+            <StarRating value={r.score} size="text-base" />
+            <span className="text-xs text-stone-400">{r.raterFirstName} · {sessionTypeLabel[r.sessionType]} · {formatDateTime(r.createdAt)}</span>
+          </div>
+          {r.comment && <p className="mt-1 text-sm text-stone-700">{r.comment}</p>}
+        </li>
+      ))}
+    </ul>
+  );
 }

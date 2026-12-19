@@ -107,13 +107,13 @@ export interface IncomingOffer {
 export interface OfferWithdrawnEvent { offerId: string; reason: "timeout" | "cancelled" }
 export interface PresenceChangedEvent { presence: PresenceStatus }
 
-// ---------- Canlı oturum (frontend-guide §3 "Canlı oturum odası", §5)
+// ---------- Canlı oturum (frontend-guide §3, §5.2)
 export type SessionType = "Instant" | "Private" | "OpenLesson";
 
 export interface ActiveSession {
   sessionId: string; type: SessionType; title: string;
   meetingUrl: string | null; captionsEnabled: boolean; startsAt: string;
-  isVolunteer: boolean;
+  isVolunteer: boolean;                // eğitmen olarak mı katılıyor
   questionId: string | null;           // anlık soru oturumunda dolu
 }
 
@@ -148,4 +148,114 @@ export type WhiteboardOp =
   | { type: "erase"; targetId: string }
   | { type: "clear" };
 
+// ---------- Açık dersler (§3, §4.4). lesson.id aynı zamanda oda (oturum) Id'sidir.
+export interface Lesson {
+  id: string; title: string; description: string | null;
+  topicCode: string | null; topicName: string | null; subject: string | null;
+  level: EducationLevel | null; grade: number | null;
+  volunteerId: string; volunteerName: string; volunteerRating: number;
+  startsAt: string; endsAt: string; capacity: number; enrolledCount: number;
+  status: SessionStatus;
+  captionsEnabled: boolean;
+  isEnrolled: boolean;
+  meetingUrl: string | null;
+}
+export interface CreateLessonRequest {
+  title: string; description?: string; topicCode: string;
+  startsAt: string;            // UTC
+  durationMinutes: number;     // 15-180
+  capacity: number;            // 2-100
+}
 export interface LessonEvent { lessonId: string; title: string; startsAt: string; meetingUrl: string | null }
+
+// ---------- Birebir özel ders / mentorluk randevusu (§4.5, §7.6)
+export type PrivateRequestStatus = "AwaitingVolunteer" | "AwaitingStudent" | "Accepted" | "Rejected" | "Cancelled" | "Expired";
+export type ProposalParty = "Student" | "Volunteer";
+export interface CreatePrivateRequest {
+  volunteerId: string; kind: ExpertiseKind; topicCode?: string | null;
+  message: string;             // 10-2000
+  startsAt: string;            // UTC; en az 30 dk, en fazla 30 gün sonrası
+  durationMinutes: number;     // 15-120
+  note?: string;
+}
+export interface ProposeTimeRequest { startsAt: string; durationMinutes: number; note?: string }
+export interface Proposal {
+  id: string; proposedBy: ProposalParty; startsAt: string; endsAt: string;
+  note: string | null; withinAvailability: boolean; createdAt: string;
+}
+export interface PrivateSession {
+  sessionId: string; status: SessionStatus; startsAt: string; endsAt: string; captionsEnabled: boolean;
+  meetingUrl: string | null;
+}
+export interface PrivateRequest {
+  id: string; status: PrivateRequestStatus; kind: ExpertiseKind;
+  topicCode: string | null; topicName: string | null; subject: string | null; message: string;
+  studentId: string; studentName: string; studentLevel: EducationLevel | null; studentGrade: number | null;
+  volunteerId: string; volunteerName: string; volunteerDepartment: string;
+  isMyTurn: boolean;
+  currentProposal: Proposal;
+  proposals: Proposal[];
+  session: PrivateSession | null;
+  createdAt: string; updatedAt: string;
+}
+
+// ---------- Puanlama (§4.6, §7.13)
+export interface CreateRatingRequest { score: number; comment?: string; rateeId?: string }
+export interface Rating { id: string; sessionId: string; raterId: string; rateeId: string; score: number; comment: string | null; createdAt: string }
+export interface PendingRating {
+  sessionId: string; sessionType: SessionType; title: string; endedAt: string; rateeId: string; rateeName: string;
+}
+export interface VolunteerReview { score: number; comment: string | null; raterFirstName: string; sessionType: SessionType; createdAt: string }
+
+// ---------- Kariyer mentoru (§4.7, §7.8)
+export interface MentorChatMessage { role: "user" | "assistant"; content: string }
+export interface MentorChatRequest { messages: MentorChatMessage[] }
+export interface MentorSuggestion {
+  volunteerId: string; fullName: string; department: string; university: string | null;
+  field: string; ratingAverage: number; ratingCount: number; presence: PresenceStatus;
+}
+export interface MentorChatReply {
+  reply: string; suggestedFields: string[]; suggestedMentors: MentorSuggestion[];
+  source: "llm" | "fallback" | "backend";
+}
+
+// ---------- Şikâyet (§4.8, §7.12)
+export type ComplaintStatus = "Open" | "UnderReview" | "Resolved" | "Dismissed";
+export type ComplaintReason = "InappropriateLanguage" | "Harassment" | "PersonalInfo" | "NoShow" | "Spam" | "Other";
+export type ComplaintAction = "None" | "SuspendVolunteer" | "BanUser";
+export interface CreateComplaintRequest {
+  reportedUserId: string; sessionId?: string | null; reason: ComplaintReason; description?: string;
+}
+export interface MyComplaint {
+  id: string; reportedUserName: string; sessionId: string | null; reason: ComplaintReason;
+  description: string | null; status: ComplaintStatus; createdAt: string; resolvedAt: string | null;
+}
+export interface ComplaintUser {
+  id: string; fullName: string; email: string; roles: Role[]; isBanned: boolean;
+  complaintCount: number; volunteerStatus: VolunteerApprovalStatus | null;
+}
+export interface AdminComplaint {
+  id: string; reporter: ComplaintUser; reported: ComplaintUser;
+  sessionId: string | null; sessionTitle: string | null; sessionType: SessionType | null;
+  reason: ComplaintReason; description: string | null; status: ComplaintStatus;
+  adminNote: string | null; createdAt: string; resolvedAt: string | null;
+}
+export interface ResolveComplaintRequest { action: ComplaintAction; note?: string }
+
+// ---------- Bağış (§4.9, §7.9). Adres/telefon/para platformdan geçmez.
+export type NeedCategory = "Book" | "Stationery" | "Device" | "Financial" | "Other";
+export type DonationNeedStatus = "Open" | "PartiallyMet" | "Met" | "Closed";
+export type PledgeStatus = "Pledged" | "Delivered" | "Cancelled";
+export interface CreateNeedRequest { title: string; description?: string; category: NeedCategory; quantity: number }
+export interface CreatePledgeRequest { quantity: number; note?: string }
+export interface Pledge {
+  id: string; needId: string; needTitle: string; donorFirstName: string;
+  quantity: number; note: string | null; status: PledgeStatus; createdAt: string;
+}
+export interface Need {
+  id: string; title: string; description: string | null; category: NeedCategory;
+  quantity: number; pledgedQuantity: number; deliveredQuantity: number;
+  status: DonationNeedStatus;
+  studentFirstName: string; studentLevel: EducationLevel | null; studentGrade: number | null; city: string | null;
+  createdAt: string; isMine: boolean; pledges: Pledge[];
+}

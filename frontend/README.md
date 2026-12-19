@@ -40,16 +40,28 @@ src/
 
 ## Rotalar
 
+Sayfa haritası `docs/frontend-guide.md` §6 ile aynı.
+
 | Yol | Rol | Ekran |
 |---|---|---|
 | `/login`, `/register` | misafir | Giriş, kayıt |
-| `/student` | Student | Soru sor ve durumunu izle |
-| `/student/volunteers`, `/student/volunteers/:id` | Student | Gönüllü listesi ve profili |
+| `/student` | Student | Soru sor + puanlama hatırlatması, sıradaki randevu, yaklaşan dersler |
+| `/student/lessons` | Student | Açık dersler, derslerim |
+| `/student/volunteers`, `/student/volunteers/:id` | Student | Gönüllüler, profil + yorumlar + [Birebir ders iste] / [Mentorluk görüşmesi iste] |
+| `/student/requests` | Student | Birebir isteklerim ve randevularım (karşı teklif) |
+| `/student/mentor` | Student | Yapay zeka kariyer mentoru |
+| `/student/needs` | Student | İhtiyaç ilanlarım |
 | `/student/profile` | Student | Profil |
-| `/volunteer`, `/volunteer/profile` | Volunteer | Panel, profil |
-| `/session/:questionId` | Student, Volunteer | Oturum odası |
-| `/admin` | Admin | Gönüllü başvuruları |
-| `/donor` | Donor | Karşılama |
+| `/volunteer` | Volunteer | Panel: müsaitlik, gelen çağrı, yanıt bekleyen istekler, bugünkü randevu/dersler |
+| `/volunteer/lessons` | Volunteer | Ders aç, derslerim (başlat / iptal / bitir) |
+| `/volunteer/requests` | Volunteer | Gelen istekler ve randevular |
+| `/volunteer/profile` | Volunteer | Profil + değerlendirmelerim |
+| `/session/:sessionId` | Student, Volunteer | Oturum odası (anlık soru, randevu, açık ders) |
+| `/donor`, `/donor/pledges` | Donor | İhtiyaç ilanları, taahhütlerim |
+| `/admin`, `/admin/complaints`, `/admin/needs` | Admin | Başvurular, şikâyetler, ilan denetimi |
+| `/complaints` | Student, Volunteer, Donor | Şikâyetlerim |
+
+Her sayfada çalışanlar (`components/LiveNotices.tsx`): SignalR bildirimleri toast olarak gösterilir (ders başladı, yeni istek/karşı teklif, bağış sözü), öğrenci ve gönüllüde "Devam eden oturumunuz var → Odaya dön" bandı.
 
 ## Kurallar
 
@@ -74,6 +86,7 @@ src/
 - **Altyazı:** Altyazı isteyen bir öğrenci varsa (`captionsEnabled`) eğitmenin tarayıcısı konuşmayı Web Speech API ile metne çevirir (`lib/useSpeechCaptions.ts`, `tr-TR`, yalnızca Chrome/Edge) ve `SendCaption` ile odaya yollar. Ara sonuçlar 300 ms'de bir gönderilir. Öğrencide büyük, yüksek kontrastlı şerit gösterilir, ara sonuç sarı renktedir.
 - **Konuşma hızı uyarısı:** `paceWarning` gelince eğitmenin ekranının üstünde 5 sn'lik sarı bant çıkar.
 
-## Sıradaki işler
+## Bilinen eksikler (`TODO(backend)`)
 
-- Puanlama ve açık dersler: backend hazır. Birebir talep, rezervasyon, bağış ve şikayet: backend bekleniyor.
+- Bağış ekranlarından şikâyet açılamıyor: `Need`/`Pledge` içinde karşı tarafın kullanıcı Id'si yok.
+- meet.jit.si sayfaya gömülü görüşmeyi 5 dakikayla sınırlıyor; uzun demo için JaaS gibi bir alternatif gerekebilir.
