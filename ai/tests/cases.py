@@ -17,4 +17,11 @@ CASES = [
     ("seri bağlı iki direncin eşdeğer direnci nasıl bulunur", 10, "L10-FIZ-01"),
     ("mitoz ile mayoz arasındaki fark nedir", 10, "L10-BIY-01"),
     ("cümlede özneyi ve yüklemi nasıl bulurum", 8, "O8-TUR-02"),
+    # backend duman testi (backend/tools/ai-smoke.ps1) soruları
+    ("Rasyonel sayılarla toplama yaparken paydaları nasıl eşitlerim? -3/4 + 2/5 kaç eder?", 7, "O7-MAT-03"),
+    ("Bir işi 3 işçi 12 günde bitiriyorsa 4 işçi kaç günde bitirir?", 7, "O7-MAT-05"),
+    ("Bir ürünün fiyatı yüzde 20 indirimle 80 lira oldu, ilk fiyatı neydi?", 7, "O7-MAT-06"),
+    ("x kare artı 3x fonksiyonunun x=2 noktasındaki eğimini nasıl bulurum?", 12, "L12-MAT-03"),
+    ("log2 8 + log3 9 işleminin sonucu nedir, logaritma kurallarını anlamadım", 12, "L12-MAT-01"),
+    ("Sürtünmesiz yüzeyde 5 kg kütleli cisme 20 N kuvvet uygulanırsa ivmesi ne olur?", 12, "L11-FIZ-01"),
 ]

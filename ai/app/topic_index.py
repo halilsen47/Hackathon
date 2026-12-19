@@ -162,7 +162,7 @@ class TopicIndex:
         """Soruya anlamca en yakın k konu.
 
         level verilirse yalnızca o kademe (backend sözleşmesi: kod aynı kademeden olmalı).
-        grade verilirse ±1 sınıf; bu süzgeç hiç konu bırakmazsa yalnızca kademe süzgeci kalır.
+        grade verilirse adayların çoğu ±1 sınıftan, 2'si kademenin geri kalanından seçilir.
         """
         q = embed_texts([normalize_query(query)])[0]
         scores = self.emb @ q
@@ -171,8 +171,16 @@ class TopicIndex:
             idx = [i for i in idx if self.topics[i].level.lower() == level.lower()]
         if subject:
             idx = [i for i in idx if self.topics[i].subject.lower() == subject.lower()]
-        if grade is not None:
-            near = [i for i in idx if abs(self.topics[i].grade - grade) <= 1]  # ±1 sınıf tolerans
-            idx = near or idx
-        ranked = sorted(idx, key=lambda i: scores[i], reverse=True)[:k]
+        by_score = sorted(idx, key=lambda i: scores[i], reverse=True)
+        if grade is not None and k >= 3:
+            # Öğrenciler kendi sınıfından ±1 sorar ama geçmiş yılların konularını da sorabilir
+            # (lisede YKS için 9. sınıf konuları gibi). Bu yüzden adayların çoğu yakın sınıflardan,
+            # 2'si kademenin geri kalanından gelir; son kararı sınıf bilgisini gören LLM verir.
+            near = [i for i in by_score if abs(self.topics[i].grade - grade) <= 1]
+            far = [i for i in by_score if abs(self.topics[i].grade - grade) > 1]
+            n_far = min(2 if k >= 5 else 1, len(far))
+            picked = near[:k - n_far] + far[:n_far]
+            picked += [i for i in by_score if i not in picked][:k - len(picked)]  # eksik kalırsa tamamla
+            by_score = sorted(picked, key=lambda i: scores[i], reverse=True)
+        ranked = by_score[:k]
         return [(self.topics[i], float(scores[i])) for i in ranked]

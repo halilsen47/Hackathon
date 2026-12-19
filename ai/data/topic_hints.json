@@ -2,79 +2,858 @@
   "version": 1,
   "note": "Yapay zeka servisine özel ek bilgi. Anahtar: shared/curriculum.json içindeki 'code'. Sadece embedding metnini zenginleştirmek için kullanılır; backend bu dosyayı okumaz. Yeni konu eklenirse buraya da aynı code ile kayıt ekleyin.",
   "hints": {
-    "I3-MAT-01": {"keywords": ["basamak değeri", "sayıları okuma yazma", "büyük küçük sıralama", "yuvarlama", "ritmik sayma", "üç basamaklı sayılar"], "desc": "Üç basamaklı doğal sayıları okuma, yazma, basamak değeri, karşılaştırma ve sıralama."},
-    "I3-MAT-02": {"keywords": ["toplama", "çıkarma", "eldeli toplama", "onluk bozma", "zihinden işlem", "problem"], "desc": "Doğal sayılarla eldeli ve eldesiz toplama, onluk bozarak çıkarma ve bunlarla ilgili problemler."},
-    "I3-MAT-03": {"keywords": ["çarpım tablosu", "çarpma", "kat", "tekrarlı toplama", "çarpma problemi"], "desc": "Çarpma işleminin anlamı, çarpım tablosu ve çarpma problemleri."},
-    "I4-MAT-01": {"keywords": ["bölme", "bölüm", "kalan", "bölen", "bölünen", "kalanlı bölme", "paylaştırma"], "desc": "Kalanlı ve kalansız bölme, bölünen, bölen, bölüm ve kalan ilişkisi, bölme problemleri."},
-    "I4-MAT-02": {"keywords": ["kesir", "pay", "payda", "birim kesir", "basit kesir", "bütünün parçası", "kesir karşılaştırma"], "desc": "Kesrin anlamı, pay ve payda, birim kesirler, kesirleri karşılaştırma ve bir çokluğun kesir kadarını bulma."},
-    "I4-MAT-03": {"keywords": ["saat", "dakika", "saniye", "gün", "hafta", "ay", "yıl", "zaman birimleri dönüşümü"], "desc": "Zaman ölçme birimleri, saat okuma ve zaman birimleri arasındaki dönüşümler."},
-    "I4-MAT-04": {"keywords": ["üçgen", "kare", "dikdörtgen", "küp", "prizma", "köşe", "kenar", "yüz"], "desc": "Temel geometrik şekiller ve cisimler; köşe, kenar ve yüz sayıları, şekilleri sınıflandırma."},
-    "I4-TUR-01": {"keywords": ["okuduğunu anlama", "ana fikir", "konu", "paragraf", "metin soruları", "başlık bulma"], "desc": "Okunan metnin konusunu, ana fikrini ve ayrıntılarını bulma, metinle ilgili soruları cevaplama."},
-    "I4-FEN-01": {"keywords": ["dünyanın dönmesi", "gece gündüz", "kendi ekseni", "güneş etrafında dolanma", "yer kabuğu", "kayaç"], "desc": "Dünya'nın kendi ekseni ve Güneş etrafındaki hareketleri, gece ve gündüzün oluşumu."},
-    "I4-FEN-02": {"keywords": ["besin", "vitamin", "protein", "karbonhidrat", "sağlıklı beslenme", "besin grupları"], "desc": "Besin içerikleri, besin grupları ve dengeli, sağlıklı beslenme."},
-    "I4-FEN-03": {"keywords": ["kuvvet", "itme", "çekme", "mıknatıs", "hareket", "şekil değiştirme"], "desc": "İtme ve çekme kuvvetlerinin cisimlerin hareketine ve şekline etkileri, mıknatıs."},
-    "I4-FEN-04": {"keywords": ["katı", "sıvı", "gaz", "maddenin halleri", "esneklik", "kırılganlık", "su geçirgenlik"], "desc": "Maddenin katı, sıvı ve gaz halleri ile esneklik, kırılganlık gibi özellikleri."},
-    "O5-MAT-01": {"keywords": ["milyonlu sayılar", "basamak", "yuvarlama", "örüntü", "doğal sayılarla işlemler", "üslü gösterim kare küp"], "desc": "Milyonlu doğal sayılar, basamak değeri, yuvarlama, örüntüler ve doğal sayılarla dört işlem."},
-    "O5-MAT-02": {"keywords": ["kesir", "payda eşitleme", "bileşik kesir", "tam sayılı kesir", "kesirlerle toplama", "kesirlerle çıkarma", "denk kesir"], "desc": "Bileşik ve tam sayılı kesirler, denk kesirler, paydaları eşitleyerek kesirlerle toplama ve çıkarma."},
-    "O5-MAT-03": {"keywords": ["ondalık sayı", "virgül", "ondalık kesir", "onda bir", "yüzde bir", "ondalık sıralama"], "desc": "Ondalık gösterim, ondalık kesirleri okuma, yazma, karşılaştırma ve sıralama."},
-    "O5-MAT-04": {"keywords": ["yüzde", "yüzde sembolü", "yüzdesini bulma", "kesir yüzde dönüşümü", "indirim"], "desc": "Yüzde kavramı, kesir ve ondalık gösterimle ilişkisi, bir çokluğun yüzdesini bulma."},
-    "O6-MAT-01": {"keywords": ["çarpan", "kat", "asal sayı", "asal çarpanlar", "bölünebilme kuralları", "EBOB", "EKOK"], "desc": "Çarpanlar ve katlar, asal sayılar, bölünebilme kuralları, ortak bölen ve ortak katlar."},
-    "O6-MAT-02": {"keywords": ["küme", "eleman", "alt küme", "boş küme", "venn şeması", "kesişim", "birleşim"], "desc": "Küme kavramı, elemanlar, alt küme ve kümelerle temel işlemler, Venn şeması."},
-    "O6-MAT-03": {"keywords": ["negatif sayı", "pozitif sayı", "tam sayı", "sayı doğrusu", "mutlak değer", "sıfırın altı"], "desc": "Tam sayılar, sayı doğrusu, mutlak değer ve tam sayıları karşılaştırma."},
-    "O6-MAT-04": {"keywords": ["oran", "iki çokluk karşılaştırma", "a/b", "oran kurma"], "desc": "Oran kavramı, iki çokluğu oranla karşılaştırma ve oran problemleri."},
-    "O6-MAT-05": {"keywords": ["cebirsel ifade", "değişken", "terim", "katsayı", "x", "ifadenin değeri"], "desc": "Cebirsel ifadeler, değişken, terim ve katsayı kavramları, ifadenin değerini hesaplama."},
-    "O7-MAT-01": {"keywords": ["negatif sayılarla toplama", "tam sayılarla çarpma", "işaret kuralı", "eksi çarpı eksi", "tam sayılarla bölme"], "desc": "Tam sayılarla dört işlem, işaret kuralları ve tam sayı problemleri."},
-    "O7-MAT-02": {"keywords": ["rasyonel sayı", "a/b", "sayı doğrusunda gösterme", "devirli ondalık", "rasyonel sıralama"], "desc": "Rasyonel sayı kavramı, sayı doğrusunda gösterme, ondalık gösterim ve sıralama."},
-    "O7-MAT-03": {"keywords": ["rasyonel sayılarla toplama", "rasyonel sayılarla çarpma", "rasyonel bölme", "payda eşitleme", "negatif kesir"], "desc": "Rasyonel sayılarla dört işlem, işlem önceliği ve problemler."},
-    "O7-MAT-04": {"keywords": ["denklem", "eşitlik", "bilinmeyen", "x'i bulma", "birinci dereceden bir bilinmeyenli", "denklem kurma"], "desc": "Eşitliğin korunumu, birinci dereceden bir bilinmeyenli denklemleri çözme ve denklem kurma problemleri."},
-    "O7-MAT-05": {"keywords": ["orantı", "doğru orantı", "ters orantı", "içler dışlar çarpımı", "oran orantı problemi"], "desc": "Oran ve orantı, doğru ve ters orantı, orantı problemleri."},
-    "O7-MAT-06": {"keywords": ["yüzde hesaplama", "indirim", "zam", "kar zarar", "yüzde problemi", "faiz"], "desc": "Yüzde hesaplamaları, zam, indirim ve kâr-zarar problemleri."},
-    "O7-MAT-07": {"keywords": ["açı", "doğru", "paralel doğrular", "kesen", "yöndeş açı", "ters açı", "açıortay"], "desc": "Doğrular ve açılar, paralel iki doğrunun bir kesenle oluşturduğu açılar, açıortay."},
-    "O7-MAT-08": {"keywords": ["çember", "daire", "yarıçap", "çap", "pi sayısı", "çevre", "dairenin alanı", "merkez açı"], "desc": "Çember ve daire, yarıçap ve çap, çemberin uzunluğu ve dairenin alanı."},
-    "O8-MAT-01": {"keywords": ["EBOB", "EKOK", "asal çarpan", "aralarında asal", "çarpanlara ayırma", "LGS"], "desc": "Pozitif tam sayıların çarpanları, asal çarpanlara ayırma, EBOB ve EKOK problemleri."},
-    "O8-MAT-02": {"keywords": ["üs", "üslü sayı", "kuvvet", "negatif üs", "bilimsel gösterim", "10'un kuvvetleri", "LGS"], "desc": "Üslü ifadeler, üslü sayılarla işlemler, negatif kuvvetler ve bilimsel gösterim."},
-    "O8-MAT-03": {"keywords": ["karekök", "köklü sayı", "tam kare", "kök dışına çıkarma", "köklü ifadelerle işlem", "LGS"], "desc": "Kareköklü ifadeler, tam kareler, kök dışına çıkarma ve köklü ifadelerle dört işlem."},
-    "O8-MAT-04": {"keywords": ["grafik", "sütun grafiği", "daire grafiği", "çizgi grafiği", "veri yorumlama", "tablo"], "desc": "Verileri grafikle gösterme ve yorumlama: sütun, çizgi ve daire grafikleri."},
-    "O8-MAT-05": {"keywords": ["olasılık", "olası durum", "eş olasılık", "kesin olay", "imkansız olay", "zar", "torba"], "desc": "Basit olayların olma olasılığı, olası durumlar, kesin ve imkânsız olaylar."},
-    "O8-MAT-06": {"keywords": ["özdeşlik", "iki kare farkı", "tam kare açılımı", "çarpanlara ayırma", "cebirsel ifadelerle çarpma"], "desc": "Cebirsel ifadelerle çarpma, özdeşlikler (tam kare, iki kare farkı) ve çarpanlara ayırma."},
-    "O8-MAT-07": {"keywords": ["doğrusal denklem", "eğim", "koordinat sistemi", "doğrunun grafiği", "y=ax+b", "denklem çözme"], "desc": "Birinci dereceden bir bilinmeyenli denklemler, koordinat sistemi, doğrusal ilişkiler, grafik ve eğim."},
-    "O8-MAT-08": {"keywords": ["eşitsizlik", "büyüktür küçüktür", "eşitsizlik çözme", "sayı doğrusunda gösterim", "çözüm aralığı"], "desc": "Birinci dereceden bir bilinmeyenli eşitsizlikler, çözümü ve sayı doğrusunda gösterimi."},
-    "O8-MAT-09": {"keywords": ["üçgen", "pisagor", "kenarortay", "açıortay", "yükseklik", "üçgen eşitsizliği", "dik üçgen"], "desc": "Üçgende kenar ve açı ilişkileri, yardımcı elemanlar, üçgen eşitsizliği ve Pisagor bağıntısı."},
-    "O8-MAT-10": {"keywords": ["eşlik", "benzerlik", "benzer üçgenler", "benzerlik oranı", "eş şekiller", "dönüşüm geometrisi"], "desc": "Eşlik ve benzerlik, benzer şekillerde oran, öteleme ve yansıma gibi dönüşümler."},
-    "O8-MAT-11": {"keywords": ["prizma", "silindir", "piramit", "koni", "hacim", "yüzey alanı", "dik dairesel silindir"], "desc": "Geometrik cisimler: prizma, silindir, piramit ve koni; yüzey alanı ve hacim hesaplama."},
-    "O8-FEN-01": {"keywords": ["mevsimler", "eksen eğikliği", "güneş ışınları", "iklim", "hava olayları", "ekinoks gündönümü"], "desc": "Dünya'nın eksen eğikliği ve Güneş etrafındaki hareketiyle mevsimlerin oluşumu, iklim ve hava olayları."},
-    "O8-FEN-02": {"keywords": ["DNA", "gen", "kromozom", "kalıtım", "mutasyon", "modifikasyon", "nükleotit", "çaprazlama"], "desc": "DNA'nın yapısı, gen ve kromozom, kalıtım, çaprazlama, mutasyon ve modifikasyon."},
-    "O8-FEN-03": {"keywords": ["basınç", "katı basıncı", "sıvı basıncı", "gaz basıncı", "yüzey alanı", "derinlik", "açık hava basıncı"], "desc": "Katı, sıvı ve gaz basıncı; basıncı etkileyen faktörler ve günlük hayattaki örnekleri."},
-    "O8-FEN-04": {"keywords": ["asit", "baz", "pH", "turnusol", "nötrleşme", "indikatör"], "desc": "Asitler ve bazlar, pH ölçeği, indikatörler ve nötrleşme tepkimesi."},
-    "O8-FEN-05": {"keywords": ["kaldıraç", "makara", "eğik düzlem", "çıkrık", "dişli", "kuvvet kazancı"], "desc": "Basit makineler: kaldıraç, makara, eğik düzlem, çıkrık ve kuvvetten kazanç."},
-    "O8-FEN-06": {"keywords": ["elektrik yükü", "elektriklenme", "sürtünme ile yüklenme", "topraklama", "elektroskop", "yıldırım"], "desc": "Elektrik yükleri, elektriklenme çeşitleri, topraklama ve elektroskop."},
-    "O8-TUR-01": {"keywords": ["fiilimsi", "isim-fiil", "sıfat-fiil", "zarf-fiil", "-mak -ma -ış", "LGS Türkçe"], "desc": "Fiilimsiler: isim-fiil, sıfat-fiil ve zarf-fiil ekleri ve cümledeki görevleri."},
-    "O8-TUR-02": {"keywords": ["özne", "yüklem", "nesne", "dolaylı tümleç", "zarf tümleci", "cümlenin ögeleri"], "desc": "Cümlenin ögeleri: yüklem, özne, nesne, dolaylı tümleç ve zarf tümleci."},
-    "O8-ING-01": {"keywords": ["friendship", "accepting and refusing", "apologizing", "giving explanations", "ingilizce 8. sınıf ünite 1"], "desc": "İngilizce 8. sınıf 'Friendship' ünitesi: davet kabul etme ve reddetme, özür dileme, açıklama yapma."},
-    "L9-MAT-01": {"keywords": ["önerme", "doğruluk tablosu", "ve bağlacı", "veya bağlacı", "ise", "ancak ve ancak", "değil", "mantık"], "desc": "Önermeler, bileşik önermeler, mantık bağlaçları ve doğruluk tabloları."},
-    "L9-MAT-02": {"keywords": ["küme", "kesişim", "birleşim", "fark", "tümleme", "alt küme sayısı", "kartezyen çarpım"], "desc": "Kümelerde birleşim, kesişim, fark ve tümleme işlemleri, alt küme sayısı ve küme problemleri."},
-    "L9-MAT-03": {"keywords": ["üslü ifade", "köklü ifade", "kök içi", "rasyonel üs", "paydayı rasyonel yapma", "eşlenik"], "desc": "Üslü ve köklü ifadelerin özellikleri, köklü ifadelerle işlemler ve paydayı rasyonel yapma."},
-    "L9-MAT-04": {"keywords": ["birinci dereceden denklem", "eşitsizlik", "mutlak değerli denklem", "aralık", "denklem problemi"], "desc": "Birinci dereceden denklem ve eşitsizlikler, mutlak değerli denklemler ve çözüm aralıkları."},
-    "L9-MAT-05": {"keywords": ["üçgende eşlik", "üçgende benzerlik", "temel orantı teoremi", "tales", "benzerlik oranı"], "desc": "Üçgenlerde eşlik ve benzerlik kuralları, temel orantı teoremi ve benzerlik oranı."},
-    "L10-MAT-01": {"keywords": ["permütasyon", "kombinasyon", "faktöriyel", "sayma", "seçme", "sıralama", "binom", "olasılık"], "desc": "Toplama ve çarpma yoluyla sayma, faktöriyel, permütasyon, kombinasyon ve olasılık."},
-    "L10-MAT-02": {"keywords": ["fonksiyon", "tanım kümesi", "görüntü kümesi", "bileşke fonksiyon", "ters fonksiyon", "f(x)", "grafik"], "desc": "Fonksiyon kavramı, tanım ve görüntü kümesi, bileşke ve ters fonksiyon, fonksiyon grafikleri."},
-    "L10-MAT-03": {"keywords": ["polinom", "derece", "katsayılar toplamı", "polinom bölmesi", "kalan teoremi", "çarpanlara ayırma"], "desc": "Polinomlar, polinomlarda işlemler, polinom bölmesi, kalan bulma ve çarpanlara ayırma."},
-    "L10-MAT-04": {"keywords": ["ikinci dereceden denklem", "diskriminant", "delta", "kökler", "kökler toplamı çarpımı", "ax²+bx+c"], "desc": "İkinci dereceden denklemlerin çözümü, diskriminant, kökler ile katsayılar arasındaki bağıntılar."},
-    "L11-MAT-01": {"keywords": ["sinüs", "kosinüs", "tanjant", "kotanjant", "birim çember", "radyan", "trigonometrik oran"], "desc": "Trigonometrik oranlar, birim çember, radyan, trigonometrik fonksiyonlar ve özdeşlikler."},
-    "L11-MAT-02": {"keywords": ["doğru denklemi", "eğim", "iki nokta arası uzaklık", "orta nokta", "analitik düzlem", "noktanın doğruya uzaklığı"], "desc": "Analitik düzlemde nokta ve doğru: iki nokta arası uzaklık, eğim, doğru denklemi ve noktanın doğruya uzaklığı."},
-    "L11-MAT-03": {"keywords": ["çemberde açı", "çevre açı", "merkez açı", "teğet", "kiriş", "yay", "dairenin alanı"], "desc": "Çemberde açılar, teğet ve kiriş özellikleri, dairenin çevresi ve alanı."},
-    "L12-MAT-01": {"keywords": ["logaritma", "log", "ln", "üstel fonksiyon", "logaritma kuralları", "e sayısı"], "desc": "Üstel ve logaritmik fonksiyonlar, logaritmanın özellikleri, üstel ve logaritmik denklemler."},
-    "L12-MAT-02": {"keywords": ["dizi", "aritmetik dizi", "geometrik dizi", "ortak fark", "ortak çarpan", "genel terim", "ilk n terim toplamı"], "desc": "Gerçek sayı dizileri, aritmetik ve geometrik diziler, genel terim ve toplam formülleri."},
-    "L12-MAT-03": {"keywords": ["türev", "limit", "teğet eğimi", "artan azalan", "maksimum minimum", "zincir kuralı", "ekstremum"], "desc": "Limit ve süreklilik, türev kuralları, türevin geometrik anlamı, artan-azalan fonksiyonlar ve ekstremum problemleri."},
-    "L12-MAT-04": {"keywords": ["integral", "belirsiz integral", "belirli integral", "alan hesabı", "ters türev", "değişken değiştirme"], "desc": "Belirsiz ve belirli integral, integral alma kuralları ve eğri altında kalan alan."},
-    "L9-FIZ-01": {"keywords": ["hız", "sürat", "konum", "yer değiştirme", "ivme", "kuvvet", "net kuvvet", "sürtünme"], "desc": "Hareket kavramları (konum, hız, ivme), kuvvet, net kuvvet ve sürtünme kuvveti."},
-    "L10-FIZ-01": {"keywords": ["elektrik akımı", "direnç", "ohm kanunu", "seri bağlama", "paralel bağlama", "potansiyel fark", "devre"], "desc": "Elektrik akımı, potansiyel fark, direnç, Ohm yasası, seri ve paralel bağlı devreler."},
-    "L11-FIZ-01": {"keywords": ["newton yasaları", "eylemsizlik", "F=ma", "etki tepki", "dinamik", "ip gerilmesi", "serbest cisim diyagramı"], "desc": "Newton'un hareket yasaları, dinamiğin temel prensibi, etki-tepki, serbest cisim diyagramları."},
-    "L9-KIM-01": {"keywords": ["atom modeli", "proton", "nötron", "elektron", "periyodik tablo", "grup", "periyot", "elektron dizilimi"], "desc": "Atom modelleri, atomun yapısı, periyodik sistem, grup ve periyot özellikleri."},
-    "L10-KIM-01": {"keywords": ["mol", "avogadro sayısı", "mol kütlesi", "kütlenin korunumu", "sabit oranlar", "kimyasal hesaplama"], "desc": "Kimyanın temel kanunları, mol kavramı, Avogadro sayısı ve mol kütlesiyle hesaplamalar."},
-    "L11-KIM-01": {"keywords": ["çözelti", "derişim", "molarite", "kütlece yüzde", "seyreltme", "çözünürlük", "koligatif özellikler"], "desc": "Çözeltiler, derişim birimleri (molarite, kütlece yüzde), seyreltme ve çözünürlük."},
-    "L9-BIY-01": {"keywords": ["hücre", "organel", "mitokondri", "ribozom", "hücre zarı", "çekirdek", "prokaryot ökaryot"], "desc": "Hücrenin yapısı, organeller ve görevleri, prokaryot ve ökaryot hücreler."},
-    "L10-BIY-01": {"keywords": ["mitoz", "mayoz", "hücre bölünmesi", "kromozom sayısı", "eşeyli üreme", "krossing over", "interfaz"], "desc": "Hücre döngüsü, mitoz ve mayoz bölünmenin evreleri, farkları ve kromozom sayısındaki değişim."},
-    "L12-BIY-01": {"keywords": ["protein sentezi", "transkripsiyon", "translasyon", "mRNA", "tRNA", "kodon", "ribozom"], "desc": "Genden proteine: DNA'nın kendini eşlemesi, transkripsiyon, translasyon ve genetik kod."}
+    "I3-MAT-01": {
+      "keywords": [
+        "basamak değeri",
+        "sayıları okuma yazma",
+        "büyük küçük sıralama",
+        "yuvarlama",
+        "ritmik sayma",
+        "üç basamaklı sayılar"
+      ],
+      "desc": "Üç basamaklı doğal sayıları okuma, yazma, basamak değeri, karşılaştırma ve sıralama."
+    },
+    "I3-MAT-02": {
+      "keywords": [
+        "toplama",
+        "çıkarma",
+        "eldeli toplama",
+        "onluk bozma",
+        "zihinden işlem",
+        "problem"
+      ],
+      "desc": "Doğal sayılarla eldeli ve eldesiz toplama, onluk bozarak çıkarma ve bunlarla ilgili problemler."
+    },
+    "I3-MAT-03": {
+      "keywords": [
+        "çarpım tablosu",
+        "çarpma",
+        "kat",
+        "tekrarlı toplama",
+        "çarpma problemi"
+      ],
+      "desc": "Çarpma işleminin anlamı, çarpım tablosu ve çarpma problemleri."
+    },
+    "I4-MAT-01": {
+      "keywords": [
+        "bölme",
+        "bölüm",
+        "kalan",
+        "bölen",
+        "bölünen",
+        "kalanlı bölme",
+        "paylaştırma"
+      ],
+      "desc": "Kalanlı ve kalansız bölme, bölünen, bölen, bölüm ve kalan ilişkisi, bölme problemleri."
+    },
+    "I4-MAT-02": {
+      "keywords": [
+        "kesir",
+        "pay",
+        "payda",
+        "birim kesir",
+        "basit kesir",
+        "bütünün parçası",
+        "kesir karşılaştırma"
+      ],
+      "desc": "Kesrin anlamı, pay ve payda, birim kesirler, kesirleri karşılaştırma ve bir çokluğun kesir kadarını bulma."
+    },
+    "I4-MAT-03": {
+      "keywords": [
+        "saat",
+        "dakika",
+        "saniye",
+        "gün",
+        "hafta",
+        "ay",
+        "yıl",
+        "zaman birimleri dönüşümü"
+      ],
+      "desc": "Zaman ölçme birimleri, saat okuma ve zaman birimleri arasındaki dönüşümler."
+    },
+    "I4-MAT-04": {
+      "keywords": [
+        "üçgen",
+        "kare",
+        "dikdörtgen",
+        "küp",
+        "prizma",
+        "köşe",
+        "kenar",
+        "yüz"
+      ],
+      "desc": "Temel geometrik şekiller ve cisimler; köşe, kenar ve yüz sayıları, şekilleri sınıflandırma."
+    },
+    "I4-TUR-01": {
+      "keywords": [
+        "okuduğunu anlama",
+        "ana fikir",
+        "konu",
+        "paragraf",
+        "metin soruları",
+        "başlık bulma"
+      ],
+      "desc": "Okunan metnin konusunu, ana fikrini ve ayrıntılarını bulma, metinle ilgili soruları cevaplama."
+    },
+    "I4-FEN-01": {
+      "keywords": [
+        "dünyanın dönmesi",
+        "gece gündüz",
+        "kendi ekseni",
+        "güneş etrafında dolanma",
+        "yer kabuğu",
+        "kayaç"
+      ],
+      "desc": "Dünya'nın kendi ekseni ve Güneş etrafındaki hareketleri, gece ve gündüzün oluşumu."
+    },
+    "I4-FEN-02": {
+      "keywords": [
+        "besin",
+        "vitamin",
+        "protein",
+        "karbonhidrat",
+        "sağlıklı beslenme",
+        "besin grupları"
+      ],
+      "desc": "Besin içerikleri, besin grupları ve dengeli, sağlıklı beslenme."
+    },
+    "I4-FEN-03": {
+      "keywords": [
+        "kuvvet",
+        "itme",
+        "çekme",
+        "mıknatıs",
+        "hareket",
+        "şekil değiştirme"
+      ],
+      "desc": "İtme ve çekme kuvvetlerinin cisimlerin hareketine ve şekline etkileri, mıknatıs."
+    },
+    "I4-FEN-04": {
+      "keywords": [
+        "katı",
+        "sıvı",
+        "gaz",
+        "maddenin halleri",
+        "esneklik",
+        "kırılganlık",
+        "su geçirgenlik"
+      ],
+      "desc": "Maddenin katı, sıvı ve gaz halleri ile esneklik, kırılganlık gibi özellikleri."
+    },
+    "O5-MAT-01": {
+      "keywords": [
+        "milyonlu sayılar",
+        "basamak",
+        "yuvarlama",
+        "örüntü",
+        "doğal sayılarla işlemler",
+        "üslü gösterim kare küp"
+      ],
+      "desc": "Milyonlu doğal sayılar, basamak değeri, yuvarlama, örüntüler ve doğal sayılarla dört işlem."
+    },
+    "O5-MAT-02": {
+      "keywords": [
+        "kesir",
+        "payda eşitleme",
+        "bileşik kesir",
+        "tam sayılı kesir",
+        "kesirlerle toplama",
+        "kesirlerle çıkarma",
+        "denk kesir"
+      ],
+      "desc": "Bileşik ve tam sayılı kesirler, denk kesirler, paydaları eşitleyerek kesirlerle toplama ve çıkarma."
+    },
+    "O5-MAT-03": {
+      "keywords": [
+        "ondalık sayı",
+        "virgül",
+        "ondalık kesir",
+        "onda bir",
+        "yüzde bir",
+        "ondalık sıralama"
+      ],
+      "desc": "Ondalık gösterim, ondalık kesirleri okuma, yazma, karşılaştırma ve sıralama."
+    },
+    "O5-MAT-04": {
+      "keywords": [
+        "yüzde",
+        "yüzde sembolü",
+        "yüzdesini bulma",
+        "kesir yüzde dönüşümü",
+        "indirim"
+      ],
+      "desc": "Yüzde kavramı, kesir ve ondalık gösterimle ilişkisi, bir çokluğun yüzdesini bulma."
+    },
+    "O6-MAT-01": {
+      "keywords": [
+        "çarpan",
+        "kat",
+        "asal sayı",
+        "asal çarpanlar",
+        "bölünebilme kuralları",
+        "EBOB",
+        "EKOK"
+      ],
+      "desc": "Çarpanlar ve katlar, asal sayılar, bölünebilme kuralları, ortak bölen ve ortak katlar."
+    },
+    "O6-MAT-02": {
+      "keywords": [
+        "küme",
+        "eleman",
+        "alt küme",
+        "boş küme",
+        "venn şeması",
+        "kesişim",
+        "birleşim"
+      ],
+      "desc": "Küme kavramı, elemanlar, alt küme ve kümelerle temel işlemler, Venn şeması."
+    },
+    "O6-MAT-03": {
+      "keywords": [
+        "negatif sayı",
+        "pozitif sayı",
+        "tam sayı",
+        "sayı doğrusu",
+        "mutlak değer",
+        "sıfırın altı"
+      ],
+      "desc": "Tam sayılar, sayı doğrusu, mutlak değer ve tam sayıları karşılaştırma."
+    },
+    "O6-MAT-04": {
+      "keywords": [
+        "oran",
+        "iki çokluk karşılaştırma",
+        "a/b",
+        "oran kurma"
+      ],
+      "desc": "Oran kavramı, iki çokluğu oranla karşılaştırma ve oran problemleri."
+    },
+    "O6-MAT-05": {
+      "keywords": [
+        "cebirsel ifade",
+        "değişken",
+        "terim",
+        "katsayı",
+        "x",
+        "ifadenin değeri"
+      ],
+      "desc": "Cebirsel ifadeler, değişken, terim ve katsayı kavramları, ifadenin değerini hesaplama."
+    },
+    "O7-MAT-01": {
+      "keywords": [
+        "negatif sayılarla toplama",
+        "tam sayılarla çarpma",
+        "işaret kuralı",
+        "eksi çarpı eksi",
+        "tam sayılarla bölme"
+      ],
+      "desc": "Tam sayılarla dört işlem, işaret kuralları ve tam sayı problemleri."
+    },
+    "O7-MAT-02": {
+      "keywords": [
+        "rasyonel sayı",
+        "a/b",
+        "sayı doğrusunda gösterme",
+        "devirli ondalık",
+        "rasyonel sıralama"
+      ],
+      "desc": "Rasyonel sayı kavramı, sayı doğrusunda gösterme, ondalık gösterim ve sıralama."
+    },
+    "O7-MAT-03": {
+      "keywords": [
+        "rasyonel sayılarla toplama",
+        "rasyonel sayılarla çarpma",
+        "rasyonel bölme",
+        "payda eşitleme",
+        "negatif kesir"
+      ],
+      "desc": "Rasyonel sayılarla dört işlem, işlem önceliği ve problemler."
+    },
+    "O7-MAT-04": {
+      "keywords": [
+        "denklem",
+        "eşitlik",
+        "bilinmeyen",
+        "x'i bulma",
+        "birinci dereceden bir bilinmeyenli",
+        "denklem kurma"
+      ],
+      "desc": "Eşitliğin korunumu, birinci dereceden bir bilinmeyenli denklemleri çözme ve denklem kurma problemleri."
+    },
+    "O7-MAT-05": {
+      "keywords": [
+        "orantı",
+        "doğru orantı",
+        "ters orantı",
+        "içler dışlar çarpımı",
+        "oran orantı problemi",
+        "işçi problemi",
+        "kaç günde bitirir",
+        "iş bitirme süresi",
+        "musluk havuz",
+        "ters orantılı çokluklar",
+        "birim fiyat"
+      ],
+      "desc": "Oran ve orantı, doğru ve ters orantı; işçi-gün, birim fiyat gibi orantı problemleri."
+    },
+    "O7-MAT-06": {
+      "keywords": [
+        "yüzde hesaplama",
+        "indirim",
+        "zam",
+        "kar zarar",
+        "yüzde problemi",
+        "faiz"
+      ],
+      "desc": "Yüzde hesaplamaları, zam, indirim ve kâr-zarar problemleri."
+    },
+    "O7-MAT-07": {
+      "keywords": [
+        "açı",
+        "doğru",
+        "paralel doğrular",
+        "kesen",
+        "yöndeş açı",
+        "ters açı",
+        "açıortay"
+      ],
+      "desc": "Doğrular ve açılar, paralel iki doğrunun bir kesenle oluşturduğu açılar, açıortay."
+    },
+    "O7-MAT-08": {
+      "keywords": [
+        "çember",
+        "daire",
+        "yarıçap",
+        "çap",
+        "pi sayısı",
+        "çevre",
+        "dairenin alanı",
+        "merkez açı"
+      ],
+      "desc": "Çember ve daire, yarıçap ve çap, çemberin uzunluğu ve dairenin alanı."
+    },
+    "O8-MAT-01": {
+      "keywords": [
+        "EBOB",
+        "EKOK",
+        "asal çarpan",
+        "aralarında asal",
+        "çarpanlara ayırma",
+        "LGS"
+      ],
+      "desc": "Pozitif tam sayıların çarpanları, asal çarpanlara ayırma, EBOB ve EKOK problemleri."
+    },
+    "O8-MAT-02": {
+      "keywords": [
+        "üs",
+        "üslü sayı",
+        "kuvvet",
+        "negatif üs",
+        "bilimsel gösterim",
+        "10'un kuvvetleri",
+        "LGS"
+      ],
+      "desc": "Üslü ifadeler, üslü sayılarla işlemler, negatif kuvvetler ve bilimsel gösterim."
+    },
+    "O8-MAT-03": {
+      "keywords": [
+        "karekök",
+        "köklü sayı",
+        "tam kare",
+        "kök dışına çıkarma",
+        "köklü ifadelerle işlem",
+        "LGS"
+      ],
+      "desc": "Kareköklü ifadeler, tam kareler, kök dışına çıkarma ve köklü ifadelerle dört işlem."
+    },
+    "O8-MAT-04": {
+      "keywords": [
+        "grafik",
+        "sütun grafiği",
+        "daire grafiği",
+        "çizgi grafiği",
+        "veri yorumlama",
+        "tablo"
+      ],
+      "desc": "Verileri grafikle gösterme ve yorumlama: sütun, çizgi ve daire grafikleri."
+    },
+    "O8-MAT-05": {
+      "keywords": [
+        "olasılık",
+        "olası durum",
+        "eş olasılık",
+        "kesin olay",
+        "imkansız olay",
+        "zar",
+        "torba"
+      ],
+      "desc": "Basit olayların olma olasılığı, olası durumlar, kesin ve imkânsız olaylar."
+    },
+    "O8-MAT-06": {
+      "keywords": [
+        "özdeşlik",
+        "iki kare farkı",
+        "tam kare açılımı",
+        "çarpanlara ayırma",
+        "cebirsel ifadelerle çarpma"
+      ],
+      "desc": "Cebirsel ifadelerle çarpma, özdeşlikler (tam kare, iki kare farkı) ve çarpanlara ayırma."
+    },
+    "O8-MAT-07": {
+      "keywords": [
+        "doğrusal denklem",
+        "eğim",
+        "koordinat sistemi",
+        "doğrunun grafiği",
+        "y=ax+b",
+        "denklem çözme"
+      ],
+      "desc": "Birinci dereceden bir bilinmeyenli denklemler, koordinat sistemi, doğrusal ilişkiler, grafik ve eğim."
+    },
+    "O8-MAT-08": {
+      "keywords": [
+        "eşitsizlik",
+        "büyüktür küçüktür",
+        "eşitsizlik çözme",
+        "sayı doğrusunda gösterim",
+        "çözüm aralığı"
+      ],
+      "desc": "Birinci dereceden bir bilinmeyenli eşitsizlikler, çözümü ve sayı doğrusunda gösterimi."
+    },
+    "O8-MAT-09": {
+      "keywords": [
+        "üçgen",
+        "pisagor",
+        "kenarortay",
+        "açıortay",
+        "yükseklik",
+        "üçgen eşitsizliği",
+        "dik üçgen"
+      ],
+      "desc": "Üçgende kenar ve açı ilişkileri, yardımcı elemanlar, üçgen eşitsizliği ve Pisagor bağıntısı."
+    },
+    "O8-MAT-10": {
+      "keywords": [
+        "eşlik",
+        "benzerlik",
+        "benzer üçgenler",
+        "benzerlik oranı",
+        "eş şekiller",
+        "dönüşüm geometrisi"
+      ],
+      "desc": "Eşlik ve benzerlik, benzer şekillerde oran, öteleme ve yansıma gibi dönüşümler."
+    },
+    "O8-MAT-11": {
+      "keywords": [
+        "prizma",
+        "silindir",
+        "piramit",
+        "koni",
+        "hacim",
+        "yüzey alanı",
+        "dik dairesel silindir"
+      ],
+      "desc": "Geometrik cisimler: prizma, silindir, piramit ve koni; yüzey alanı ve hacim hesaplama."
+    },
+    "O8-FEN-01": {
+      "keywords": [
+        "mevsimler",
+        "eksen eğikliği",
+        "güneş ışınları",
+        "iklim",
+        "hava olayları",
+        "ekinoks gündönümü"
+      ],
+      "desc": "Dünya'nın eksen eğikliği ve Güneş etrafındaki hareketiyle mevsimlerin oluşumu, iklim ve hava olayları."
+    },
+    "O8-FEN-02": {
+      "keywords": [
+        "DNA",
+        "gen",
+        "kromozom",
+        "kalıtım",
+        "mutasyon",
+        "modifikasyon",
+        "nükleotit",
+        "çaprazlama"
+      ],
+      "desc": "DNA'nın yapısı, gen ve kromozom, kalıtım, çaprazlama, mutasyon ve modifikasyon."
+    },
+    "O8-FEN-03": {
+      "keywords": [
+        "basınç",
+        "katı basıncı",
+        "sıvı basıncı",
+        "gaz basıncı",
+        "yüzey alanı",
+        "derinlik",
+        "açık hava basıncı"
+      ],
+      "desc": "Katı, sıvı ve gaz basıncı; basıncı etkileyen faktörler ve günlük hayattaki örnekleri."
+    },
+    "O8-FEN-04": {
+      "keywords": [
+        "asit",
+        "baz",
+        "pH",
+        "turnusol",
+        "nötrleşme",
+        "indikatör"
+      ],
+      "desc": "Asitler ve bazlar, pH ölçeği, indikatörler ve nötrleşme tepkimesi."
+    },
+    "O8-FEN-05": {
+      "keywords": [
+        "kaldıraç",
+        "makara",
+        "eğik düzlem",
+        "çıkrık",
+        "dişli",
+        "kuvvet kazancı"
+      ],
+      "desc": "Basit makineler: kaldıraç, makara, eğik düzlem, çıkrık ve kuvvetten kazanç."
+    },
+    "O8-FEN-06": {
+      "keywords": [
+        "elektrik yükü",
+        "elektriklenme",
+        "sürtünme ile yüklenme",
+        "topraklama",
+        "elektroskop",
+        "yıldırım"
+      ],
+      "desc": "Elektrik yükleri, elektriklenme çeşitleri, topraklama ve elektroskop."
+    },
+    "O8-TUR-01": {
+      "keywords": [
+        "fiilimsi",
+        "isim-fiil",
+        "sıfat-fiil",
+        "zarf-fiil",
+        "-mak -ma -ış",
+        "LGS Türkçe"
+      ],
+      "desc": "Fiilimsiler: isim-fiil, sıfat-fiil ve zarf-fiil ekleri ve cümledeki görevleri."
+    },
+    "O8-TUR-02": {
+      "keywords": [
+        "özne",
+        "yüklem",
+        "nesne",
+        "dolaylı tümleç",
+        "zarf tümleci",
+        "cümlenin ögeleri"
+      ],
+      "desc": "Cümlenin ögeleri: yüklem, özne, nesne, dolaylı tümleç ve zarf tümleci."
+    },
+    "O8-ING-01": {
+      "keywords": [
+        "friendship",
+        "accepting and refusing",
+        "apologizing",
+        "giving explanations",
+        "ingilizce 8. sınıf ünite 1"
+      ],
+      "desc": "İngilizce 8. sınıf 'Friendship' ünitesi: davet kabul etme ve reddetme, özür dileme, açıklama yapma."
+    },
+    "L9-MAT-01": {
+      "keywords": [
+        "önerme",
+        "doğruluk tablosu",
+        "ve bağlacı",
+        "veya bağlacı",
+        "ise",
+        "ancak ve ancak",
+        "değil",
+        "mantık"
+      ],
+      "desc": "Önermeler, bileşik önermeler, mantık bağlaçları ve doğruluk tabloları."
+    },
+    "L9-MAT-02": {
+      "keywords": [
+        "küme",
+        "kesişim",
+        "birleşim",
+        "fark",
+        "tümleme",
+        "alt küme sayısı",
+        "kartezyen çarpım"
+      ],
+      "desc": "Kümelerde birleşim, kesişim, fark ve tümleme işlemleri, alt küme sayısı ve küme problemleri."
+    },
+    "L9-MAT-03": {
+      "keywords": [
+        "üslü ifade",
+        "köklü ifade",
+        "kök içi",
+        "rasyonel üs",
+        "paydayı rasyonel yapma",
+        "eşlenik"
+      ],
+      "desc": "Üslü ve köklü ifadelerin özellikleri, köklü ifadelerle işlemler ve paydayı rasyonel yapma."
+    },
+    "L9-MAT-04": {
+      "keywords": [
+        "birinci dereceden denklem",
+        "eşitsizlik",
+        "mutlak değerli denklem",
+        "aralık",
+        "denklem problemi"
+      ],
+      "desc": "Birinci dereceden denklem ve eşitsizlikler, mutlak değerli denklemler ve çözüm aralıkları."
+    },
+    "L9-MAT-05": {
+      "keywords": [
+        "üçgende eşlik",
+        "üçgende benzerlik",
+        "temel orantı teoremi",
+        "tales",
+        "benzerlik oranı"
+      ],
+      "desc": "Üçgenlerde eşlik ve benzerlik kuralları, temel orantı teoremi ve benzerlik oranı."
+    },
+    "L10-MAT-01": {
+      "keywords": [
+        "permütasyon",
+        "kombinasyon",
+        "faktöriyel",
+        "sayma",
+        "seçme",
+        "sıralama",
+        "binom",
+        "olasılık"
+      ],
+      "desc": "Toplama ve çarpma yoluyla sayma, faktöriyel, permütasyon, kombinasyon ve olasılık."
+    },
+    "L10-MAT-02": {
+      "keywords": [
+        "fonksiyon",
+        "tanım kümesi",
+        "görüntü kümesi",
+        "bileşke fonksiyon",
+        "ters fonksiyon",
+        "f(x)",
+        "grafik"
+      ],
+      "desc": "Fonksiyon kavramı, tanım ve görüntü kümesi, bileşke ve ters fonksiyon, fonksiyon grafikleri."
+    },
+    "L10-MAT-03": {
+      "keywords": [
+        "polinom",
+        "derece",
+        "katsayılar toplamı",
+        "polinom bölmesi",
+        "kalan teoremi",
+        "çarpanlara ayırma"
+      ],
+      "desc": "Polinomlar, polinomlarda işlemler, polinom bölmesi, kalan bulma ve çarpanlara ayırma."
+    },
+    "L10-MAT-04": {
+      "keywords": [
+        "ikinci dereceden denklem",
+        "diskriminant",
+        "delta",
+        "kökler",
+        "kökler toplamı çarpımı",
+        "ax²+bx+c"
+      ],
+      "desc": "İkinci dereceden denklemlerin çözümü, diskriminant, kökler ile katsayılar arasındaki bağıntılar."
+    },
+    "L11-MAT-01": {
+      "keywords": [
+        "sinüs",
+        "kosinüs",
+        "tanjant",
+        "kotanjant",
+        "birim çember",
+        "radyan",
+        "trigonometrik oran"
+      ],
+      "desc": "Trigonometrik oranlar, birim çember, radyan, trigonometrik fonksiyonlar ve özdeşlikler."
+    },
+    "L11-MAT-02": {
+      "keywords": [
+        "doğru denklemi",
+        "eğim",
+        "iki nokta arası uzaklık",
+        "orta nokta",
+        "analitik düzlem",
+        "noktanın doğruya uzaklığı"
+      ],
+      "desc": "Analitik düzlemde nokta ve doğru: iki nokta arası uzaklık, eğim, doğru denklemi ve noktanın doğruya uzaklığı."
+    },
+    "L11-MAT-03": {
+      "keywords": [
+        "çemberde açı",
+        "çevre açı",
+        "merkez açı",
+        "teğet",
+        "kiriş",
+        "yay",
+        "dairenin alanı"
+      ],
+      "desc": "Çemberde açılar, teğet ve kiriş özellikleri, dairenin çevresi ve alanı."
+    },
+    "L12-MAT-01": {
+      "keywords": [
+        "logaritma",
+        "log",
+        "ln",
+        "üstel fonksiyon",
+        "logaritma kuralları",
+        "e sayısı"
+      ],
+      "desc": "Üstel ve logaritmik fonksiyonlar, logaritmanın özellikleri, üstel ve logaritmik denklemler."
+    },
+    "L12-MAT-02": {
+      "keywords": [
+        "dizi",
+        "aritmetik dizi",
+        "geometrik dizi",
+        "ortak fark",
+        "ortak çarpan",
+        "genel terim",
+        "ilk n terim toplamı"
+      ],
+      "desc": "Gerçek sayı dizileri, aritmetik ve geometrik diziler, genel terim ve toplam formülleri."
+    },
+    "L12-MAT-03": {
+      "keywords": [
+        "türev",
+        "limit",
+        "teğet eğimi",
+        "artan azalan",
+        "maksimum minimum",
+        "zincir kuralı",
+        "ekstremum"
+      ],
+      "desc": "Limit ve süreklilik, türev kuralları, türevin geometrik anlamı, artan-azalan fonksiyonlar ve ekstremum problemleri."
+    },
+    "L12-MAT-04": {
+      "keywords": [
+        "integral",
+        "belirsiz integral",
+        "belirli integral",
+        "alan hesabı",
+        "ters türev",
+        "değişken değiştirme"
+      ],
+      "desc": "Belirsiz ve belirli integral, integral alma kuralları ve eğri altında kalan alan."
+    },
+    "L9-FIZ-01": {
+      "keywords": [
+        "hız",
+        "sürat",
+        "konum",
+        "yer değiştirme",
+        "ivme",
+        "kuvvet",
+        "net kuvvet",
+        "sürtünme"
+      ],
+      "desc": "Hareket kavramları (konum, hız, ivme), kuvvet, net kuvvet ve sürtünme kuvveti."
+    },
+    "L10-FIZ-01": {
+      "keywords": [
+        "elektrik akımı",
+        "direnç",
+        "ohm kanunu",
+        "seri bağlama",
+        "paralel bağlama",
+        "potansiyel fark",
+        "devre"
+      ],
+      "desc": "Elektrik akımı, potansiyel fark, direnç, Ohm yasası, seri ve paralel bağlı devreler."
+    },
+    "L11-FIZ-01": {
+      "keywords": [
+        "newton yasaları",
+        "eylemsizlik",
+        "F=ma",
+        "etki tepki",
+        "dinamik",
+        "ip gerilmesi",
+        "serbest cisim diyagramı",
+        "kuvvet ve ivme",
+        "kütle",
+        "F = m·a",
+        "newton birimi N",
+        "net kuvvet ivme hesabı",
+        "sürtünmesiz yüzey"
+      ],
+      "desc": "Newton'un hareket yasaları: net kuvvet, kütle ve ivme ilişkisi (F=m·a), eylemsizlik, etki-tepki, serbest cisim diyagramları."
+    },
+    "L9-KIM-01": {
+      "keywords": [
+        "atom modeli",
+        "proton",
+        "nötron",
+        "elektron",
+        "periyodik tablo",
+        "grup",
+        "periyot",
+        "elektron dizilimi"
+      ],
+      "desc": "Atom modelleri, atomun yapısı, periyodik sistem, grup ve periyot özellikleri."
+    },
+    "L10-KIM-01": {
+      "keywords": [
+        "mol",
+        "avogadro sayısı",
+        "mol kütlesi",
+        "kütlenin korunumu",
+        "sabit oranlar",
+        "kimyasal hesaplama"
+      ],
+      "desc": "Kimyanın temel kanunları, mol kavramı, Avogadro sayısı ve mol kütlesiyle hesaplamalar."
+    },
+    "L11-KIM-01": {
+      "keywords": [
+        "çözelti",
+        "derişim",
+        "molarite",
+        "kütlece yüzde",
+        "seyreltme",
+        "çözünürlük",
+        "koligatif özellikler"
+      ],
+      "desc": "Çözeltiler, derişim birimleri (molarite, kütlece yüzde), seyreltme ve çözünürlük."
+    },
+    "L9-BIY-01": {
+      "keywords": [
+        "hücre",
+        "organel",
+        "mitokondri",
+        "ribozom",
+        "hücre zarı",
+        "çekirdek",
+        "prokaryot ökaryot"
+      ],
+      "desc": "Hücrenin yapısı, organeller ve görevleri, prokaryot ve ökaryot hücreler."
+    },
+    "L10-BIY-01": {
+      "keywords": [
+        "mitoz",
+        "mayoz",
+        "hücre bölünmesi",
+        "kromozom sayısı",
+        "eşeyli üreme",
+        "krossing over",
+        "interfaz"
+      ],
+      "desc": "Hücre döngüsü, mitoz ve mayoz bölünmenin evreleri, farkları ve kromozom sayısındaki değişim."
+    },
+    "L12-BIY-01": {
+      "keywords": [
+        "protein sentezi",
+        "transkripsiyon",
+        "translasyon",
+        "mRNA",
+        "tRNA",
+        "kodon",
+        "ribozom"
+      ],
+      "desc": "Genden proteine: DNA'nın kendini eşlemesi, transkripsiyon, translasyon ve genetik kod."
+    }
   }
 }
