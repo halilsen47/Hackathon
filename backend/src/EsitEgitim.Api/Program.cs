@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Text;
 using System.Text.Json.Serialization;
 using EsitEgitim.Api.Auth;
@@ -59,6 +60,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
                     ctx.Token = token;
                 return Task.CompletedTask;
+            },
+            // Yasaklanan kullanıcının elindeki token da hemen geçersiz olur (yalnızca IsBanned; tek sorgu)
+            OnTokenValidated = async ctx =>
+            {
+                if (ctx.Principal?.TryGetUserId() is not { } id) return;
+                var db = ctx.HttpContext.RequestServices.GetRequiredService<EsitEgitim.Infrastructure.Persistence.AppDbContext>();
+                if (await db.Users.AnyAsync(u => u.Id == id && u.IsBanned, ctx.HttpContext.RequestAborted))
+                    ctx.Fail("Hesap yasaklı.");
             }
         };
     });

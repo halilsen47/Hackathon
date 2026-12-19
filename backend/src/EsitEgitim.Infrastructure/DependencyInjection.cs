@@ -5,7 +5,13 @@ using EsitEgitim.Core.Application.Questions;
 using EsitEgitim.Core.Application.Lessons;
 using EsitEgitim.Core.Application.Live;
 using EsitEgitim.Core.Application.Ratings;
+using EsitEgitim.Core.Application.Complaints;
+using EsitEgitim.Core.Application.Donations;
 using EsitEgitim.Core.Application.Mentor;
+using EsitEgitim.Core.Application.PrivateRequests;
+using EsitEgitim.Infrastructure.Complaints;
+using EsitEgitim.Infrastructure.Donations;
+using EsitEgitim.Infrastructure.PrivateRequests;
 using EsitEgitim.Infrastructure.Ai;
 using EsitEgitim.Infrastructure.Mentor;
 using EsitEgitim.Infrastructure.Lessons;
@@ -68,6 +74,9 @@ public static class DependencyInjection
         services.AddScoped<ILessonService, LessonService>();
         services.AddScoped<IRatingService, RatingService>();
         services.AddScoped<IMentorService, MentorService>();
+        services.AddScoped<IComplaintService, ComplaintService>();
+        services.AddScoped<IPrivateRequestService, PrivateRequestService>();
+        services.AddScoped<IDonationService, DonationService>();
 
         // Yapay zeka: "Mock" (varsayılan) veya "Http" (docs/ai-contract.md)
         var ai = config.GetSection(AiOptions.Section).Get<AiOptions>() ?? new AiOptions();

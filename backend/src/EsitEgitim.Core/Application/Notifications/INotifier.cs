@@ -28,6 +28,12 @@ public interface INotifier
     /// <summary>Açık ders iptal edildi (kayıtlı öğrencilere). Olay: "lessonCancelled".</summary>
     Task LessonCancelledAsync(IReadOnlyCollection<Guid> studentIds, LessonEventDto lesson);
 
+    /// <summary>Özel ders isteği değişti (yeni istek, karşı teklif, kabul, ret, iptal, başladı, bitti). Olay: "privateRequestUpdated".</summary>
+    Task PrivateRequestUpdatedAsync(Guid userId, PrivateRequests.PrivateRequestDto request);
+
+    /// <summary>Öğrencinin ihtiyaç ilanına taahhüt geldi / iptal edildi. Olay: "donationUpdated".</summary>
+    Task DonationUpdatedAsync(Guid studentId, Donations.NeedDto need);
+
     /// <summary>Canlı oturum bitti: odadaki herkese "sessionEnded"; oda (tahta, altyazı) kapanır.</summary>
     Task SessionEndedAsync(Guid sessionId);
 }

@@ -122,6 +122,12 @@ public class SignalRNotifier(
     public Task LessonCancelledAsync(IReadOnlyCollection<Guid> studentIds, LessonEventDto lesson) =>
         SendToUsersAsync(studentIds, "lessonCancelled", lesson);
 
+    public Task PrivateRequestUpdatedAsync(Guid userId, Core.Application.PrivateRequests.PrivateRequestDto request) =>
+        SendAsync(userId, "privateRequestUpdated", request);
+
+    public Task DonationUpdatedAsync(Guid studentId, Core.Application.Donations.NeedDto need) =>
+        SendAsync(studentId, "donationUpdated", need);
+
     public async Task SessionEndedAsync(Guid sessionId)
     {
         try

@@ -1,37 +1,63 @@
-# Frontend Rehberi (Backend API ile çalışma)
+# Frontend Rehberi: Uygulamayı Baştan Sona Kurmak
 
-Bu belge frontend geliştiricisi ve onun kullandığı yapay zeka asistanı içindir. Backend'de **gerçekten var olan** her şeyi anlatır.
+Bu belge frontend geliştiricisi ve onun kullandığı yapay zeka asistanı içindir. Uygulamanın tamamını anlatır: hangi sayfalar var, her sayfada ne gösterilir, hangi endpoint çağrılır, hangi SignalR olayı dinlenir. Ayrıca backend'de **olmayan** şeyleri açıkça listeler.
 
 > **Yapay zeka asistanı için kurallar**
-> 1. Burada ya da Swagger'da olmayan bir endpoint, alan veya olay **uydurma**. Gerekiyorsa ekranı sahte (mock) veriyle tasarla, kodda `// TODO(backend): ...` ile işaretle ve backend sorumlusuna sor.
-> 2. Alan adları, enum değerleri ve durum geçişleri buradaki tiplerle birebir aynı olmalı.
-> 3. Bu belge ile Swagger çelişirse **Swagger doğrudur** (`http://localhost:5031/swagger/v1/swagger.json`).
-> 4. "Henüz yok" bölümündeki özellikleri backend hazır olmadan gerçek API'ye bağlama.
+> 1. Burada veya Swagger'da olmayan endpoint, alan ya da olay **uydurma**. Gerekiyorsa ekranı sahte (mock) veriyle tasarla, kodda `// TODO(backend): ...` ile işaretle ve backend sorumlusuna (Halil) sor. Olmayanların listesi [§10](#10-backendde-olmayanlar)'da.
+> 2. Alan adları, enum değerleri ve durum geçişleri buradaki tiplerle birebir aynı olmalı. JSON alanları **camelCase**, enum'lar **metin**.
+> 3. Bu belge ile Swagger çelişirse **Swagger doğrudur**: `http://localhost:5031/swagger/v1/swagger.json`.
+> 4. Yalnızca `frontend/` klasöründe değişiklik yap; `backend/`, `ai/`, `shared/` başka ekiplerin.
+> 5. Bir iş kuralını (ör. "en fazla 3 bekleyen istek") frontend'de tekrar uygulamak zorunda değilsin: backend zaten kontrol eder ve Türkçe `title` ile 409/400 döner. Frontend butonları duruma göre gösterir/gizler, hatayı kullanıcıya gösterir.
 
-Son güncelleme: backend 5. adım + mentorluk sohbeti (aktif oturum endpoint'i, genel/yazma hız sınırları; kayıt/giriş, profiller, admin onayı, anlık soru kuyruğu, canlı oturum odası: altyazı + dijital tahta + konuşma hızı uyarısı, açık dersler, puanlama).
+Son güncelleme: backend 6. adım. Backend'in planlanan bütün modülleri hazır: kimlik, profiller, admin onayı, anlık soru kuyruğu (yapay zeka analizi + eşleştirme), canlı oturum odası (görüntü + dijital tahta + altyazı + konuşma hızı uyarısı), açık dersler, puanlama, yapay zeka kariyer mentoru, **birebir özel ders/mentorluk randevusu (karşı teklifli)**, **şikâyet ve moderasyon**, **bağış/ihtiyaç eşleştirme**.
+
+---
+
+## İçindekiler
+1. [Ürün özeti](#1-ürün-özeti)
+2. [Teknik temel](#2-teknik-temel)
+3. [Tipler (TypeScript)](#3-tipler-typescript)
+4. [Endpoint'ler](#4-endpointler)
+5. [Anlık bildirimler ve oturum odası (SignalR)](#5-anlık-bildirimler-ve-oturum-odası-signalr)
+6. [Sayfa haritası](#6-sayfa-haritası)
+7. [Ekranlar ve akışlar](#7-ekranlar-ve-akışlar)
+8. [Ortak bileşenler ve davranışlar](#8-ortak-bileşenler-ve-davranışlar)
+9. [Mevcut frontend kodunda yapılacaklar](#9-mevcut-frontend-kodunda-yapılacaklar)
+10. [Backend'de olmayanlar](#10-backendde-olmayanlar)
+11. [Demo hesaplar ve demo senaryosu](#11-demo-hesaplar-ve-demo-senaryosu)
 
 ---
 
 ## 1. Ürün özeti
 
-Okula erişimde zorlanan ilkokul, ortaokul ve lise öğrencilerini gönüllü eğitmenler, mentorlar ve bağışçılarla buluşturan bir platform.
+Okula erişimde zorlanan ilkokul, ortaokul ve lise öğrencilerini gönüllü eğitmenler, mentorlar ve bağışçılarla buluşturan bir platform. Tema: **eğitimde fırsat eşitliği için yapay zeka**.
 
 | Rol | Ne yapar |
 |---|---|
-| **Student** (öğrenci) | Soru sorar, eğitmene bağlanır, gönüllüleri arar. Duyma engelli öğrenciler için `needsCaptions` alanı var. |
-| **Volunteer** (gönüllü eğitmen/mentor) | Kayıt olur, **admin onayından sonra** müsait olup anlık soru çağrısı alır. |
-| **Donor** (bağışçı) | Şimdilik sadece kayıt/giriş (bağış ekranları sonra). |
-| **Admin** | Gönüllü başvurularını onaylar, reddeder, askıya alır. |
+| **Student** (öğrenci) | Anlık soru sorar (yapay zeka konuyu bulur, uygun gönüllüye bağlar), açık derslere katılır, gönüllüden birebir ders/mentorluk randevusu ister, yapay zeka kariyer mentoruyla konuşur, eğitim ihtiyacını (kitap, tablet...) ilan eder, oturumları puanlar, şikâyet eder. Duyma engelli öğrenci için `needsCaptions`: oturumlarda canlı altyazı otomatik açılır. |
+| **Volunteer** (gönüllü eğitmen/mentor) | Kayıt olur, **admin onayından sonra**: müsait olup anlık soru çağrısı alır, açık ders açar, birebir istekleri kabul eder veya karşı teklif verir, oturumda tahta kullanır, öğrenciyi puanlar. |
+| **Donor** (bağışçı) | Öğrenci ihtiyaç ilanlarını görür, taahhüt verir ("2 adet gönderebilirim"), taahhüdünü iptal edebilir. Para platformdan geçmez. |
+| **Admin** | Gönüllü başvurularını onaylar/reddeder/askıya alır, şikâyetleri inceler (işlem yok / askıya al / yasakla), yasak kaldırır, uygunsuz ihtiyaç ilanını kapatır. |
 
-Oturumlar **görüntülü görüşme (Jitsi) + dijital tahta** (hoca formül yazıp anlatabilir) + **canlı altyazı** şeklindedir. Görüntü/ses Jitsi'de, tahta ve altyazı bizim SignalR odamızdan akar.
+**Üç oturum türü** aynı oda ekranını kullanır (`SessionType`):
+
+| Tür | Nasıl oluşur | Kim başlatır/bitirir |
+|---|---|---|
+| `Instant` (anlık soru) | Öğrenci soru sorar → gönüllü çağrıyı kabul eder → hemen başlar | Bitirme: öğrenci veya gönüllü (`/api/questions/{id}/complete`) |
+| `Private` (birebir randevu) | Öğrenci istek gönderir → taraflar saat üzerinde anlaşır → randevu | Gönüllü başlatır/bitirir (`/api/private-requests/{id}/start`, `/complete`) |
+| `OpenLesson` (açık ders) | Gönüllü ders açar → öğrenciler kayıt olur | Gönüllü başlatır/bitirir (`/api/lessons/{id}/start`, `/complete`) |
+
+Oda: **görüntülü görüşme (Jitsi)** + **dijital tahta** (formül yazılabilir) + **canlı altyazı**. Görüntü/ses Jitsi'de, tahta ve altyazı bizim SignalR odamızdan akar.
 
 ---
 
-## 2. Bağlantı
+## 2. Teknik temel
+
+### 2.1 Bağlantı
 
 | | |
 |---|---|
-| API adresi | `http://localhost:5031` |
+| API | `http://localhost:5031` (frontend'de `VITE_API_URL` ile değiştirilebilir) |
 | Swagger | `http://localhost:5031/swagger` |
 | SignalR | `http://localhost:5031/hubs/notifications` |
 | CORS'ta izinli | `http://localhost:5173` (Vite), `http://localhost:3000` |
@@ -41,46 +67,67 @@ Backend'i çalıştırma: `backend/README.md`. Tipleri otomatik üretmek isterse
 npx openapi-typescript http://localhost:5031/swagger/v1/swagger.json -o src/api/schema.d.ts
 ```
 
-### Kimlik doğrulama
+### 2.2 Kimlik doğrulama
 - Giriş ve kayıt uçları `AuthResponse` döner. `accessToken` (JWT) her istekte `Authorization: Bearer <token>` başlığıyla gönderilir.
-- Token 4 saat geçerli, yenileme (refresh) yok. Süresi dolunca 401 gelir → giriş ekranına yönlendirin.
-- Kullanıcının rolü `user.roles` dizisindedir (`"Student" | "Volunteer" | "Donor" | "Admin"`). Girişten sonra role göre yönlendirin.
-- Gönüllünün onay durumu `user.volunteerStatus`'tadır. Güncel durum için `GET /api/auth/me`.
+- Token 4 saat geçerli, yenileme (refresh) yok. Süresi dolunca 401 gelir → girişe yönlendirin.
+- Rol `user.roles` dizisinde (`"Student" | "Volunteer" | "Donor" | "Admin"`). Girişten sonra role göre ana sayfaya yönlendirin ([§6](#6-sayfa-haritası)).
+- Gönüllünün onay durumu `user.volunteerStatus`'ta; güncel hali için `GET /api/auth/me`.
+- Admin bir kullanıcıyı **yasaklarsa**, o kullanıcının elindeki token da hemen geçersiz olur: sonraki istekte 401, girişte 403 "Bu hesap moderasyon kararıyla sistemden çıkarılmıştır."
 
-### Zaman ve enum biçimi
-- Tüm zamanlar **UTC**. Sonunda `Z` olmayan değerleri de UTC kabul edin (`new Date(value.endsWith("Z") ? value : value + "Z")`), ekranda yerel saate çevirin.
-- Enum'lar JSON'da **metin** olarak gelir ve gider (`"Ortaokul"`, `"Available"`), sayı değil.
-- Müsaitlik saatleri `"HH:mm"` biçiminde metindir (`"19:00"`).
+### 2.3 Zaman ve enum biçimi
+- Tüm zamanlar **UTC**. Gönderirken `new Date(...).toISOString()`. Gelen değerin sonunda `Z` yoksa da UTC kabul edin (`new Date(v.endsWith("Z") ? v : v + "Z")`), ekranda yerel saate çevirin (`toLocaleString("tr-TR")`).
+- Gönüllü müsaitlik saatleri (`"19:00"`) **Türkiye saatidir**, UTC değil.
+- Enum'lar JSON'da **metin** (`"Ortaokul"`, `"Available"`), sayı değil.
 
-### Hata biçimi
+### 2.4 Hata biçimi
 Hatalar ProblemDetails biçiminde döner:
 ```json
 {
   "status": 400,
   "title": "Doğrulama hatası",
   "detail": "Gönderilen bilgilerde hatalar var.",
-  "errors": { "Grade": ["Lise için sınıf 9-12 arasında olmalı."], "Expertises[0]": ["..."] }
+  "errors": { "Grade": ["Lise için sınıf 9-12 arasında olmalı."], "StartsAt": ["..."] }
 }
 ```
-- `title` kullanıcıya gösterilebilecek Türkçe mesajdır.
+- `title` kullanıcıya gösterilebilecek Türkçe mesajdır (409'larda asıl açıklama `title`'dadır).
 - `errors` yalnızca doğrulama hatalarında gelir. Anahtarlar PascalCase olabilir (`"Grade"`, `"Availability[1]"`): form alanlarıyla **büyük/küçük harf duyarsız** eşleştirin.
 
 | Kod | Anlamı | Önerilen davranış |
 |---|---|---|
-| 400 | Doğrulama hatası | Alan altına `errors` mesajlarını yaz |
-| 401 | Giriş yok / token süresi doldu / hatalı şifre | Girişe yönlendir (girişte: "E-posta veya şifre hatalı") |
-| 403 | Yetki yok (rol uymuyor, gönüllü onaylı değil, hesap kapatılmış) | `title`'ı göster |
-| 404 | Bulunamadı | |
-| 409 | Durum çakışması (ör. zaten açık soru var, çağrı artık geçerli değil) | `title`'ı göster, ekranı yenile |
+| 400 | Doğrulama hatası | Alan altına `errors`, yoksa `detail`/`title` |
+| 401 | Giriş yok / token süresi doldu / yasaklandı / hatalı şifre | Token'ı sil, girişe yönlendir (girişte: "E-posta veya şifre hatalı") |
+| 403 | Yetki yok (rol uymuyor, gönüllü onaylı değil, hesap yasaklı) | `title`'ı göster |
+| 404 | Bulunamadı (veya görme yetkiniz yok) | "Bulunamadı" + geri dön |
+| 409 | Durum çakışması (ör. sıra karşı tarafta, kontenjan dolu, saat çakışıyor) | `title`'ı göster, veriyi yeniden çek |
 | 423 | 5 hatalı şifre → hesap 5 dk kilitli | `title`'ı göster |
-| 429 | Çok fazla istek (tüm API: kullanıcı başına dk'da 120; giriş/kayıt: IP başına dk'da 10; soru: dk'da 3; yazma işlemleri — ders açma, kayıt, puanlama, profil/durum güncelleme: dk'da 20) | "Biraz bekleyin" uyarısı; `Retry-After` başlığı saniye cinsinden |
+| 429 | Çok fazla istek | "Biraz bekleyin" + `Retry-After` (saniye) |
+
+**Hız sınırları (dakika başına):** tüm API kullanıcı başına 120 · giriş/kayıt IP başına 10 · soru sorma 3 · yazma işlemleri 20 (ders açma, derse kayıt/çıkış, puanlama, profil ve durum güncelleme, özel ders isteği işlemleri, şikâyet, ihtiyaç ilanı, taahhüt) · mentor sohbeti 10.
+
+### 2.5 Önerilen frontend yapısı
+Mevcut proje: Vite + React 19 + TypeScript + Tailwind 4 + react-router 7 + @microsoft/signalr. Bu yapıyı koruyun:
+
+```
+src/
+  api/http.ts          # tek fetch sarmalayıcı: token, ProblemDetails → ApiError, 401 → çıkış
+  api/types.ts         # §3'teki tipler (birebir)
+  api/endpoints.ts     # §4'teki her endpoint için bir fonksiyon (modül modül gruplu)
+  auth/                # AuthContext (kullanıcı + token), guards (RequireRole, GuestOnly)
+  realtime/            # RealtimeContext: tek SignalR bağlantısı + olay aboneliği (§5)
+  components/          # ortak UI: Button, Card, Badge, Modal, Toast, EmptyState, StatusBadge, Countdown, StarRating...
+  lib/                 # format (tarih, durum etiketleri), useCurriculum...
+  pages/
+    auth/ student/ volunteer/ donor/ admin/ session/ shared/
+```
+- **Veri çekme:** her sayfa açılışta kendi verisini REST ile çeker; SignalR olayı gelince ilgili listeyi yeniden çeker veya gelen nesneyle state'i günceller. Ek kütüphane şart değil; isterseniz TanStack Query kullanılabilir.
+- **Durum etiketleri:** enum → Türkçe etiket ve renk eşlemesini tek yerde tutun (`lib/format.ts`). Etiketler [§8.2](#82-durum-etiketleri)'de.
 
 ---
 
 ## 3. Tipler (TypeScript)
 
 ```ts
-// ---------- Enum'lar
+// ======================= Enum'lar
 type EducationLevel = "Ilkokul" | "Ortaokul" | "Lise";      // İlkokul 1-4, Ortaokul 5-8, Lise 9-12. sınıf
 type Role = "Student" | "Volunteer" | "Donor" | "Admin";
 type VolunteerApprovalStatus = "Pending" | "Approved" | "Rejected" | "Suspended";
@@ -89,18 +136,26 @@ type ExpertiseKind = "Curriculum" | "Mentorship";
 type DayOfWeek = "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday";
 type QuestionStatus = "Created" | "Analyzing" | "Matching" | "Offered" | "InSession"
                     | "Completed" | "NoVolunteer" | "Cancelled";
+type SessionType = "Instant" | "Private" | "OpenLesson";
 type SessionStatus = "Scheduled" | "Live" | "Completed" | "Cancelled";
+type PrivateRequestStatus = "AwaitingVolunteer" | "AwaitingStudent" | "Accepted" | "Rejected" | "Cancelled" | "Expired";
+type ProposalParty = "Student" | "Volunteer";
+type ComplaintStatus = "Open" | "UnderReview" | "Resolved" | "Dismissed";
+type ComplaintReason = "InappropriateLanguage" | "Harassment" | "PersonalInfo" | "NoShow" | "Spam" | "Other";
+type ComplaintAction = "None" | "SuspendVolunteer" | "BanUser";
+type NeedCategory = "Book" | "Stationery" | "Device" | "Financial" | "Other";
+type DonationNeedStatus = "Open" | "PartiallyMet" | "Met" | "Closed";
+type PledgeStatus = "Pledged" | "Delivered" | "Cancelled";
 
-// ---------- Ortak
+// ======================= Ortak
 interface PagedResult<T> { items: T[]; page: number; pageSize: number; totalCount: number; }
 
-// ---------- Kimlik
+// ======================= Kimlik
 interface CurrentUser {
   id: string; fullName: string; email: string; roles: Role[];
   volunteerStatus: VolunteerApprovalStatus | null;   // sadece gönüllülerde dolu
 }
 interface AuthResponse { accessToken: string; expiresAt: string; user: CurrentUser; }
-
 interface LoginRequest { email: string; password: string; }
 interface RegisterStudentRequest {
   fullName: string; email: string; password: string;   // şifre en az 8 karakter
@@ -112,7 +167,7 @@ interface RegisterVolunteerRequest {
   fullName: string; email: string; password: string;
   university?: string; department: string; occupation?: string; bio?: string;
   expertises: ExpertiseInput[];      // en az 1
-  availability: AvailabilityInput[]; // en az 1, aynı gün içinde çakışamaz
+  availability: AvailabilityInput[]; // en az 1, aynı gün içinde çakışamaz (Türkiye saati)
 }
 interface ExpertiseInput {
   kind: ExpertiseKind;
@@ -123,17 +178,15 @@ interface ExpertiseInput {
 }
 interface AvailabilityInput { dayOfWeek: DayOfWeek; startTime: string; endTime: string; } // "HH:mm"
 
-// ---------- Müfredat
+// ======================= Müfredat
 interface CurriculumTopic { code: string; level: EducationLevel; grade: number; subject: string; unit: string; topic: string; }
 
-// ---------- Profiller
+// ======================= Profiller
 interface StudentProfile {
   userId: string; fullName: string; email: string;
   level: EducationLevel; grade: number; city: string | null; interests: string | null; needsCaptions: boolean;
 }
-interface UpdateStudentProfileRequest {
-  level: EducationLevel; grade: number; city?: string; interests?: string; needsCaptions: boolean;
-}
+interface UpdateStudentProfileRequest { level: EducationLevel; grade: number; city?: string; interests?: string; needsCaptions: boolean; }
 interface Expertise {
   id: string; kind: ExpertiseKind; level: EducationLevel | null; subject: string | null;
   topicCode: string | null; topicName: string | null; mentorshipField: string | null;
@@ -153,17 +206,17 @@ interface VolunteerPublic {           // öğrencilerin gördüğü (e-posta yok
 }
 type UpdateVolunteerProfileRequest = Omit<RegisterVolunteerRequest, "fullName" | "email" | "password">;
 
-// ---------- Anlık soru
+// ======================= Anlık soru
 interface SessionInfo {
-  id: string; title: string; meetingUrl: string | null;   // Jitsi görüntülü görüşme linki
+  id: string; title: string; meetingUrl: string | null;   // Jitsi linki
   volunteerId: string; volunteerName: string; studentId: string; studentName: string;
   captionsEnabled: boolean; startsAt: string; status: SessionStatus;
 }
 interface Question {
   id: string; text: string; status: QuestionStatus;
   topicCode: string | null; topicName: string | null; subject: string | null;
-  difficulty: number | null;           // 1-5
-  analysisConfidence: number | null;   // 0-1
+  difficulty: number | null;           // 1-5 (şimdilik hep aynı çıkabiliyor: ekranda göstermeyin)
+  analysisConfidence: number | null;   // 0-1 (ekranda göstermeyin)
   attemptCount: number;                // kaç eğitmene teklif edildi
   createdAt: string; closedAt: string | null;
   session: SessionInfo | null;         // InSession/Completed iken dolu
@@ -176,7 +229,7 @@ interface IncomingOffer {              // eğitmenin ekranına düşen çağrı
   expiresAt: string;                   // bu ana kadar yanıt verilmezse çağrı düşer (30 sn)
 }
 
-// ---------- Açık dersler
+// ======================= Açık dersler
 interface Lesson {
   id: string; title: string; description: string | null;
   topicCode: string | null; topicName: string | null; subject: string | null;
@@ -187,31 +240,63 @@ interface Lesson {
   captionsEnabled: boolean;            // altyazı isteyen bir öğrenci kayıt olunca true
   isEnrolled: boolean;                 // isteği yapan öğrenci kayıtlı mı
   meetingUrl: string | null;           // yalnızca ders Live iken, eğitmene ve kayıtlılara dolu
-}
+}                                      // NOT: lesson.id aynı zamanda oturum (oda) Id'sidir
 interface CreateLessonRequest {
   title: string;                       // 5-200 karakter
-  description?: string;
+  description?: string;                // en fazla 2000
   topicCode: string;                   // eğitmenin bu kademe+derste yetkinliği olmalı
-  startsAt: string;                    // UTC, ileri tarih: new Date(...).toISOString()
+  startsAt: string;                    // UTC, ileri tarih (en fazla 60 gün sonrası)
   durationMinutes: number;             // 15-180
   capacity: number;                    // 2-100
 }
 interface LessonEvent { lessonId: string; title: string; startsAt: string; meetingUrl: string | null; }
 
-// ---------- Puanlama
+// ======================= Birebir özel ders / mentorluk randevusu
+interface CreatePrivateRequest {
+  volunteerId: string;
+  kind: ExpertiseKind;                 // "Curriculum": ders anlatımı (topicCode zorunlu) · "Mentorship": kariyer görüşmesi
+  topicCode?: string | null;           // gönüllünün o kademe+derste yetkinliği olmalı
+  message: string;                     // 10-2000 karakter: ne istediğini anlatır
+  startsAt: string;                    // UTC; en az 30 dk, en fazla 30 gün sonrası
+  durationMinutes: number;             // 15-120
+  note?: string;                       // öneriye not, en fazla 500
+}
+interface ProposeTimeRequest { startsAt: string; durationMinutes: number; note?: string; }   // karşı teklif
+interface Proposal {
+  id: string; proposedBy: ProposalParty; startsAt: string; endsAt: string;
+  note: string | null;                 // ret/iptal notu da buraya eklenir: "... [Gönüllü: Bu hafta yoğunum]"
+  withinAvailability: boolean;         // gönüllünün haftalık müsaitlik saatine uyuyor mu (uymasa da önerilebilir)
+  createdAt: string;
+}
+interface PrivateSession {
+  sessionId: string; status: SessionStatus; startsAt: string; endsAt: string; captionsEnabled: boolean;
+  meetingUrl: string | null;           // yalnızca Live iken dolu
+}
+interface PrivateRequest {
+  id: string; status: PrivateRequestStatus; kind: ExpertiseKind;
+  topicCode: string | null; topicName: string | null; subject: string | null; message: string;
+  studentId: string; studentName: string; studentLevel: EducationLevel | null; studentGrade: number | null;
+  volunteerId: string; volunteerName: string; volunteerDepartment: string;
+  isMyTurn: boolean;                   // isteği yapan kullanıcı şimdi kabul / karşı teklif / ret yapabilir mi
+  currentProposal: Proposal;           // geçerli (son) öneri
+  proposals: Proposal[];               // eskiden yeniye tüm öneriler (pazarlık geçmişi)
+  session: PrivateSession | null;      // kabul edildiyse randevu
+  createdAt: string; updatedAt: string;
+}
+
+// ======================= Puanlama
 interface CreateRatingRequest {
   score: number;                       // 1-5
   comment?: string;                    // en fazla 1000 karakter
-  rateeId?: string;                    // öğrenci boş bırakır; eğitmen, çok katılımcılı derste öğrenciyi seçer
+  rateeId?: string;                    // öğrenci boş bırakır; eğitmen açık derste öğrenciyi seçer
 }
 interface Rating { id: string; sessionId: string; raterId: string; rateeId: string; score: number; comment: string | null; createdAt: string; }
 interface PendingRating {             // puanlama hatırlatması
-  sessionId: string; sessionType: "Instant" | "Private" | "OpenLesson";
-  title: string; endedAt: string; rateeId: string; rateeName: string;
+  sessionId: string; sessionType: SessionType; title: string; endedAt: string; rateeId: string; rateeName: string;
 }
-interface VolunteerReview { score: number; comment: string | null; raterFirstName: string; sessionType: string; createdAt: string; }
+interface VolunteerReview { score: number; comment: string | null; raterFirstName: string; sessionType: SessionType; createdAt: string; }
 
-// ---------- Yapay zeka kariyer mentorluğu (yalnızca Student)
+// ======================= Yapay zeka kariyer mentoru (yalnızca Student)
 interface MentorChatMessage { role: "user" | "assistant"; content: string; }   // content: 1-1000 karakter
 interface MentorChatRequest { messages: MentorChatMessage[]; }                 // 1-20 mesaj, son mesaj "user"
 interface MentorSuggestion {
@@ -226,15 +311,60 @@ interface MentorChatReply {
   source: "llm" | "fallback" | "backend"; // "backend": yapay zeka kapalı, basit cevap
 }
 
-// ---------- Aktif oturum (sayfa yenileme / başka cihazdan dönüş)
+// ======================= Şikâyet
+interface CreateComplaintRequest {
+  reportedUserId: string;
+  sessionId?: string | null;           // verilirse iki taraf da o oturumda olmalı
+  reason: ComplaintReason;
+  description?: string;                // en fazla 2000
+}
+interface MyComplaint {
+  id: string; reportedUserName: string; sessionId: string | null; reason: ComplaintReason;
+  description: string | null; status: ComplaintStatus; createdAt: string; resolvedAt: string | null;
+}
+interface ComplaintUser {             // admin görür
+  id: string; fullName: string; email: string; roles: Role[]; isBanned: boolean;
+  complaintCount: number;              // bu kişi hakkındaki toplam şikâyet
+  volunteerStatus: VolunteerApprovalStatus | null;
+}
+interface AdminComplaint {
+  id: string; reporter: ComplaintUser; reported: ComplaintUser;
+  sessionId: string | null; sessionTitle: string | null; sessionType: SessionType | null;
+  reason: ComplaintReason; description: string | null; status: ComplaintStatus;
+  adminNote: string | null; createdAt: string; resolvedAt: string | null;
+}
+interface ResolveComplaintRequest { action: ComplaintAction; note?: string; }
+
+// ======================= Bağış
+interface CreateNeedRequest { title: string; description?: string; category: NeedCategory; quantity: number; } // başlık 5-200, adet 1-50
+interface CreatePledgeRequest { quantity: number; note?: string; }   // adet ≤ kalan, not en fazla 500
+interface Need {
+  id: string; title: string; description: string | null; category: NeedCategory;
+  quantity: number;                    // istenen adet
+  pledgedQuantity: number;             // iptal edilmemiş taahhütlerin toplamı
+  deliveredQuantity: number;           // teslim alınan
+  status: DonationNeedStatus;          // Open → PartiallyMet → Met; Closed (öğrenci/admin kapattı)
+  studentFirstName: string;            // gizlilik: soyad yok
+  studentLevel: EducationLevel | null; studentGrade: number | null; city: string | null;
+  createdAt: string;
+  isMine: boolean;                     // öğrencinin kendi ilanı
+  pledges: Pledge[];                   // öğrenci (kendi ilanı) ve admin: hepsi · bağışçı: yalnızca kendi taahhütleri
+}
+interface Pledge {
+  id: string; needId: string; needTitle: string;
+  donorFirstName: string;              // gizlilik: soyad yok
+  quantity: number; note: string | null; status: PledgeStatus; createdAt: string;
+}
+
+// ======================= Aktif oturum (sayfa yenileme / başka cihazdan dönüş)
 interface ActiveSession {
-  sessionId: string; type: "Instant" | "Private" | "OpenLesson"; title: string;
+  sessionId: string; type: SessionType; title: string;
   meetingUrl: string | null; captionsEnabled: boolean; startsAt: string;
   isVolunteer: boolean;                // eğitmen olarak mı katılıyor
   questionId: string | null;           // anlık soru oturumunda: bitirmek için /api/questions/{id}/complete
 }
 
-// ---------- Canlı oturum odası (SignalR)
+// ======================= Canlı oturum odası (SignalR)
 interface RoomMember { userId: string; name: string; role: "Volunteer" | "Student"; canDraw: boolean; }
 interface Caption { sessionId: string; speakerId: string; speakerName: string; text: string; isFinal: boolean; at: string; }
 interface RoomSnapshot {               // JoinSession dönüşü
@@ -249,7 +379,7 @@ interface PaceWarning {
   wordsPerMinute: number; limit: number; latencyMs: number | null;
 }
 // Tahta işlemleri. Backend yalnızca type/id/targetId alanlarına bakar, gerisini olduğu gibi iletir.
-// Koordinatları 0-1 arası (tahta genişliğine/yüksekliğine oranla) gönderin: farklı ekran boyutlarında aynı görünür.
+// Koordinatları 0-1 arası (tahta genişliğine/yüksekliğine oranla) gönderin: farklı ekranlarda aynı görünür.
 type WhiteboardOp =
   | { type: "stroke"; id: string; points: number[]; color: string; width: number }   // points: [x1,y1,x2,y2,...]
   | { type: "shape"; id: string; kind: "line" | "arrow" | "rect" | "ellipse"; x1: number; y1: number; x2: number; y2: number; color: string; width: number }
@@ -264,83 +394,159 @@ type WhiteboardOp =
 
 ## 4. Endpoint'ler
 
+"Kim" sütunu: **herkes** = giriş gerekmez · **giriş** = herhangi bir rol · **onaylı Volunteer** = admin onaylı ve askıda olmayan gönüllü.
+
+### 4.1 Kimlik ve müfredat
 | Metot | Yol | Kim | Gövde → Cevap |
 |---|---|---|---|
 | POST | `/api/auth/register/student` | herkes | `RegisterStudentRequest` → `AuthResponse` |
 | POST | `/api/auth/register/volunteer` | herkes | `RegisterVolunteerRequest` → `AuthResponse` (durum `Pending`) |
 | POST | `/api/auth/register/donor` | herkes | `RegisterDonorRequest` → `AuthResponse` |
 | POST | `/api/auth/login` | herkes | `LoginRequest` → `AuthResponse` |
-| GET | `/api/auth/me` | giriş yapmış | → `CurrentUser` |
+| GET | `/api/auth/me` | giriş | → `CurrentUser` |
 | GET | `/api/curriculum?level=&grade=&subject=` | herkes | → `CurriculumTopic[]` |
 | GET | `/api/curriculum/subjects?level=` | herkes | → `string[]` (ders adları) |
+
+### 4.2 Profiller ve gönüllüler
+| Metot | Yol | Kim | Gövde → Cevap |
+|---|---|---|---|
 | GET / PUT | `/api/students/me` | Student | → `StudentProfile` / `UpdateStudentProfileRequest` → `StudentProfile` |
 | GET / PUT | `/api/volunteers/me` | Volunteer (onaysız da) | → `VolunteerProfile` / `UpdateVolunteerProfileRequest` → `VolunteerProfile` |
-| GET | `/api/volunteers?level=&subject=&mentorshipField=&onlyAvailable=&page=&pageSize=` | giriş yapmış | → `PagedResult<VolunteerPublic>` (yalnızca onaylılar; müsaitler önce) |
-| GET | `/api/volunteers/{id}` | giriş yapmış | → `VolunteerPublic` |
-| PUT | `/api/volunteers/me/presence` | **onaylı** Volunteer | `{ presence: "Available" \| "Offline" }` → aynısı |
-| GET | `/api/volunteers/me/offer` | onaylı Volunteer | → `IncomingOffer` veya **204** (çağrı yok) |
-| POST | `/api/questions` | Student | `{ text }` (10-2000 karakter) → `Question` |
+| PUT | `/api/volunteers/me/presence` | onaylı Volunteer | `{ presence: "Available" \| "Offline" }` → aynısı |
+| GET | `/api/volunteers?level=&subject=&mentorshipField=&onlyAvailable=&page=&pageSize=` | giriş | → `PagedResult<VolunteerPublic>` (yalnızca onaylı, yasaklı olmayanlar; müsaitler önce) |
+| GET | `/api/volunteers/{id}` | giriş | → `VolunteerPublic` |
+| GET | `/api/volunteers/{id}/ratings?page=&pageSize=` | giriş | → `PagedResult<VolunteerReview>` |
+
+### 4.3 Anlık soru
+| Metot | Yol | Kim | Gövde → Cevap |
+|---|---|---|---|
+| POST | `/api/questions` | Student | `{ text }` (10-2000 karakter) → `Question` (aynı anda tek açık soru; dk'da 3) |
 | GET | `/api/questions/current` | Student | → `Question` veya **204** |
 | GET | `/api/questions/{id}` | sahibi / çağrı alan eğitmen / Admin | → `Question` |
 | POST | `/api/questions/{id}/cancel` | Student | → `Question` (oturum başlamadan) |
-| POST | `/api/questions/{id}/complete` | öğrenci veya eğitmen | → `Question` |
+| POST | `/api/questions/{id}/complete` | öğrenci veya eğitmen | → `Question` (oda kapanır: `sessionEnded`) |
+| GET | `/api/volunteers/me/offer` | onaylı Volunteer | → `IncomingOffer` veya **204** |
 | POST | `/api/offers/{offerId}/accept` | onaylı Volunteer | → `Question` (oturum dolu) |
 | POST | `/api/offers/{offerId}/reject` | onaylı Volunteer | → **204** |
-| GET | `/api/lessons?level=&subject=&topicCode=&onlyAvailable=&page=&pageSize=` | giriş yapmış | → `PagedResult<Lesson>` (yaklaşan + canlı, saate göre) |
+
+### 4.4 Açık dersler
+| Metot | Yol | Kim | Gövde → Cevap |
+|---|---|---|---|
+| GET | `/api/lessons?level=&subject=&topicCode=&onlyAvailable=&page=&pageSize=` | giriş | → `PagedResult<Lesson>` (yaklaşan + canlı, saate göre) |
 | GET | `/api/lessons/mine` | Student / Volunteer | → `Lesson[]` (öğrenci: kayıtlı olduğu; eğitmen: açtığı; son 7 gün + yaklaşan) |
-| GET | `/api/lessons/{id}` | giriş yapmış | → `Lesson` |
-| POST | `/api/lessons` | onaylı Volunteer | `CreateLessonRequest` → `Lesson` |
-| POST | `/api/lessons/{id}/enroll` | Student | → `Lesson` (kontenjan dolu / saat çakışması → 409) |
+| GET | `/api/lessons/{id}` | giriş | → `Lesson` |
+| POST | `/api/lessons` | onaylı Volunteer | `CreateLessonRequest` → `Lesson` (en fazla 5 yaklaşan ders; saat çakışması 409) |
+| POST | `/api/lessons/{id}/enroll` | Student | → `Lesson` (kontenjan dolu / saat çakışması → 409; en fazla 10 kayıt) |
 | DELETE | `/api/lessons/{id}/enroll` | Student | → `Lesson` (yalnızca ders başlamadan) |
 | POST | `/api/lessons/{id}/start` | dersin eğitmeni | → `Lesson` (en erken 15 dk önce; kayıtlılara `lessonStarted`) |
 | POST | `/api/lessons/{id}/complete` | dersin eğitmeni | → `Lesson` (oda kapanır: `sessionEnded`) |
 | POST | `/api/lessons/{id}/cancel` | dersin eğitmeni | → `Lesson` (başlamadan; kayıtlılara `lessonCancelled`) |
+
+### 4.5 Birebir özel ders / mentorluk randevusu
+Her değişiklikte **karşı tarafa** SignalR `privateRequestUpdated` (o kişinin gözünden `PrivateRequest`) gider.
+
+| Metot | Yol | Kim | Gövde → Cevap |
+|---|---|---|---|
+| POST | `/api/private-requests` | Student | `CreatePrivateRequest` → `PrivateRequest` (durum `AwaitingVolunteer`) |
+| GET | `/api/private-requests/mine?active=` | Student / Volunteer | → `PrivateRequest[]` (öğrenci: gönderdikleri, gönüllü: aldıkları; son 30 gün, yeniden eskiye). `active=true`: bekleyenler + yaklaşan/canlı randevular |
+| GET | `/api/private-requests/{id}` | iki taraf | → `PrivateRequest` |
+| POST | `/api/private-requests/{id}/accept` | sırası gelen taraf (`isMyTurn`) | → `PrivateRequest` (`Accepted`, `session` dolu, `Scheduled`) |
+| POST | `/api/private-requests/{id}/counter` | sırası gelen taraf | `ProposeTimeRequest` → `PrivateRequest` (sıra karşıya geçer) |
+| POST | `/api/private-requests/{id}/reject` | Volunteer (bekleyen istek) | `{ note?: string }` (gövde isteğe bağlı) → `PrivateRequest` (`Rejected`) |
+| POST | `/api/private-requests/{id}/cancel` | Student: bekleyen isteği geri çeker · iki taraf: başlamamış randevuyu iptal eder | `{ note?: string }` → `PrivateRequest` (`Cancelled`) |
+| POST | `/api/private-requests/{id}/start` | onaylı Volunteer (randevunun gönüllüsü) | → `PrivateRequest` (`session.status = Live`, `meetingUrl` dolu; en erken 15 dk önce) |
+| POST | `/api/private-requests/{id}/complete` | onaylı Volunteer | → `PrivateRequest` (`session.status = Completed`; oda kapanır: `sessionEnded`) |
+
+Kurallar (backend uygular, frontend hata `title`'ını gösterir):
+- Öğrencinin aynı anda en fazla **3 bekleyen** isteği olur; aynı gönüllüyle tek açık istek/randevu.
+- Bir istekte en fazla **6 öneri** (ilk öneri + 5 karşı teklif).
+- Kabulde saat çakışması kontrol edilir (gönüllünün veya öğrencinin başka dersi varsa 409 → karşı teklif verin).
+- Son önerinin saati geçen bekleyen istek kendiliğinden `Expired` olur.
+- Altyazı isteyen öğrencinin randevusunda `captionsEnabled = true`.
+
+### 4.6 Oturum ve puanlama
+| Metot | Yol | Kim | Gövde → Cevap |
+|---|---|---|---|
+| GET | `/api/sessions/active` | giriş | → `ActiveSession` veya **204**. Sayfa yenilenince odaya dönmek için (üç oturum türü için de) |
 | POST | `/api/sessions/{sessionId}/ratings` | oturumun öğrencisi / eğitmeni | `CreateRatingRequest` → `Rating` (bitişten sonra 7 gün, kişi başı bir kez) |
-| GET | `/api/ratings/pending` | giriş yapmış | → `PendingRating[]` |
-| POST | `/api/mentor/chat` | Student | `MentorChatRequest` → `MentorChatReply` (dakikada 10; cevap birkaç saniye sürebilir) |
-| GET | `/api/sessions/active` | giriş yapmış | → `ActiveSession` veya **204** (canlı oturum yok). Sayfa yenilenince odaya dönmek için |
-| GET | `/api/volunteers/{id}/ratings?page=&pageSize=` | giriş yapmış | → `PagedResult<VolunteerReview>` |
-| GET | `/api/admin/volunteers?status=Pending&page=&pageSize=` | Admin | → `PagedResult<VolunteerProfile>` |
-| GET | `/api/admin/volunteers/{id}` | Admin | → `VolunteerProfile` |
-| POST | `/api/admin/volunteers/{id}/approve` \| `reject` \| `suspend` | Admin | `{ note?: string }` (gövde isteğe bağlı) → `VolunteerProfile` |
+| GET | `/api/ratings/pending` | giriş | → `PendingRating[]` |
+
+### 4.7 Yapay zeka kariyer mentoru
+| Metot | Yol | Kim | Gövde → Cevap |
+|---|---|---|---|
+| POST | `/api/mentor/chat` | Student | `MentorChatRequest` → `MentorChatReply` (dk'da 10; cevap 3-15 sn sürebilir) |
+
+### 4.8 Şikâyet
+| Metot | Yol | Kim | Gövde → Cevap |
+|---|---|---|---|
+| GET | `/api/complaints/reasons` | herkes | → `ComplaintReason[]` |
+| POST | `/api/complaints` | Student / Volunteer / Donor | `CreateComplaintRequest` → `MyComplaint` |
+| GET | `/api/complaints/mine` | Student / Volunteer / Donor | → `MyComplaint[]` |
+
+Kurallar: kendini şikâyet edemez; `sessionId` verilirse iki taraf o oturumda olmalı, verilmezse daha önce bir oturumda, özel ders isteğinde veya bağışta karşılaşmış olmalı (yoksa 400); aynı kişi + oturum için incelenen şikâyet varken tekrar 409; günde en fazla 5 (429).
+
+### 4.9 Bağış
+| Metot | Yol | Kim | Gövde → Cevap |
+|---|---|---|---|
+| GET | `/api/donations/needs?category=&level=&city=&page=&pageSize=` | Donor / Admin | → `PagedResult<Need>` (yalnızca `Open` ve `PartiallyMet`) |
+| GET | `/api/donations/needs/{id}` | Donor / Admin / sahibi öğrenci | → `Need` |
+| POST | `/api/donations/needs` | Student | `CreateNeedRequest` → `Need` (en fazla 3 açık ilan) |
+| GET | `/api/donations/needs/mine` | Student | → `Need[]` (tüm taahhütleriyle) |
+| POST | `/api/donations/needs/{id}/close` | sahibi Student / Admin | → `Need` (`Closed`) |
+| POST | `/api/donations/needs/{id}/pledges` | Donor | `CreatePledgeRequest` → `Pledge` (öğrenciye `donationUpdated`) |
+| GET | `/api/donations/pledges/mine` | Donor | → `Pledge[]` |
+| POST | `/api/donations/pledges/{id}/cancel` | Donor (kendi, teslim edilmemiş) | → `Pledge` (öğrenciye `donationUpdated`) |
+| POST | `/api/donations/pledges/{id}/delivered` | Student (ilan sahibi) | → `Pledge` (`Delivered`) |
+
+Para, adres ve telefon platformdan **geçmez**; teslimatı koordine eden bir adım da sistemde yok (taahhüt yalnızca kayıttır). Ekranda adres/telefon alanı **koymayın**; bilgi metni olarak "Teslimat platform dışında, okul veya platform ekibi aracılığıyla ayarlanır" yazabilirsiniz.
+
+### 4.10 Admin
+| Metot | Yol | Gövde → Cevap |
+|---|---|---|
+| GET | `/api/admin/volunteers?status=Pending&page=&pageSize=` | → `PagedResult<VolunteerProfile>` |
+| GET | `/api/admin/volunteers/{id}` | → `VolunteerProfile` |
+| POST | `/api/admin/volunteers/{id}/approve` \| `reject` \| `suspend` | `{ note?: string }` (gövde isteğe bağlı) → `VolunteerProfile` |
+| GET | `/api/admin/complaints?status=&page=&pageSize=` | → `PagedResult<AdminComplaint>` (önce açık/incelenenler) |
+| GET | `/api/admin/complaints/{id}` | → `AdminComplaint` |
+| POST | `/api/admin/complaints/{id}/review` | → `AdminComplaint` (`Open` → `UnderReview`) |
+| POST | `/api/admin/complaints/{id}/resolve` | `ResolveComplaintRequest` → `AdminComplaint` (`Resolved`) |
+| POST | `/api/admin/complaints/{id}/dismiss` | `{ note?: string }` → `AdminComplaint` (`Dismissed`) |
+| POST | `/api/admin/users/{id}/unban` | → `ComplaintUser` |
+| GET | `/api/donations/needs` ve `/needs/{id}`, POST `/needs/{id}/close` | Admin de kullanabilir (uygunsuz ilanı kapatmak için) |
 
 ---
 
-## 5. Anlık bildirimler (SignalR)
+## 5. Anlık bildirimler ve oturum odası (SignalR)
 
-```bash
-npm i @microsoft/signalr
-```
+Tek bağlantı, girişten hemen sonra açılır, çıkışta kapanır.
+
 ```ts
 import * as signalR from "@microsoft/signalr";
 
 const conn = new signalR.HubConnectionBuilder()
-  .withUrl("http://localhost:5031/hubs/notifications", { accessTokenFactory: () => token })
+  .withUrl(`${API_URL}/hubs/notifications`, { accessTokenFactory: () => token })
   .withAutomaticReconnect()
   .build();
-
-conn.on("questionOffered", (offer: IncomingOffer) => { /* eğitmen: gelen çağrı penceresi */ });
-conn.on("offerWithdrawn", (e: { offerId: string; reason: "timeout" | "cancelled" }) => { /* pencereyi kapat */ });
-conn.on("questionUpdated", (q: Question) => { /* öğrenci: durum ekranını güncelle */ });
-conn.on("presenceChanged", (e: { presence: PresenceStatus }) => { /* eğitmen: durum göstergesi */ });
-conn.on("lessonStarted", (e: LessonEvent) => { /* öğrenci: "Ders başladı, katıl" bildirimi */ });
-conn.on("lessonCancelled", (e: LessonEvent) => { /* öğrenci: "Ders iptal edildi" */ });
-
-await conn.start();   // girişten hemen sonra başlatın, çıkışta conn.stop()
+await conn.start();
 ```
 
-| Olay | Kime | Ne zaman |
-|---|---|---|
-| `questionOffered` | eğitmen | Soru bu eğitmene düştü |
-| `offerWithdrawn` | eğitmen | Çağrı süresi doldu (`timeout`) veya öğrenci iptal etti (`cancelled`) |
-| `questionUpdated` | öğrenci (bitişte eğitmen de) | Sorunun durumu değişti |
-| `presenceChanged` | eğitmen | Sistem eğitmeni Busy / Available / Offline yaptı |
-| `lessonStarted` | dersin kayıtlı öğrencileri | Eğitmen açık dersi başlattı (`meetingUrl` dolu) |
-| `lessonCancelled` | dersin kayıtlı öğrencileri | Eğitmen dersi iptal etti |
+### 5.1 Olaylar
 
-### Canlı oturum odası (aynı bağlantı)
+| Olay | Yük | Kime | Ne zaman | Frontend ne yapar |
+|---|---|---|---|---|
+| `questionOffered` | `IncomingOffer` | eğitmen | Soru bu eğitmene düştü | Gelen çağrı penceresi (sesli/titreşimli) |
+| `offerWithdrawn` | `{ offerId, reason: "timeout" \| "cancelled" }` | eğitmen | Çağrı süresi doldu / öğrenci iptal etti | Pencereyi kapat; timeout'ta "Çağrıyı kaçırdınız" |
+| `questionUpdated` | `Question` | öğrenci (bitişte eğitmen de) | Sorunun durumu değişti | Soru durum ekranını güncelle |
+| `presenceChanged` | `{ presence }` | eğitmen | Sistem eğitmeni Busy/Available/Offline yaptı | Durum anahtarını güncelle |
+| `lessonStarted` | `LessonEvent` | dersin kayıtlı öğrencileri | Açık ders başladı (`meetingUrl` dolu) | Bildirim: "Ders başladı" + [Derse gir] |
+| `lessonCancelled` | `LessonEvent` | dersin kayıtlı öğrencileri | Ders iptal edildi | Bildirim + listeyi yenile |
+| `privateRequestUpdated` | `PrivateRequest` | isteğin karşı tarafı | Yeni istek, karşı teklif, kabul, ret, iptal, randevu başladı/bitti | Toast + istekler listesini/sayacını güncelle. `status = Accepted` ve `session.status = Live` ise öğrenciye "Randevunuz başladı" + [Görüşmeye katıl] |
+| `donationUpdated` | `Need` | ilan sahibi öğrenci | İlanına taahhüt geldi / taahhüt iptal edildi | Toast: "İhtiyacınız için bağış sözü verildi" + ilanı güncelle |
+| `sessionEnded` | `{ sessionId }` | odadakiler | Oturum bitti (üç tür de) | Odayı kapat → puanlama penceresi |
 
-Görüşme ekranı açılınca odaya katılın. Oda anlık soru oturumu (`question.session.id`) ve canlı açık ders (`lesson.id`) için aynıdır; yalnızca oturumun eğitmeni ve katılımcı öğrencileri, oturum **Live** iken girebilir.
+### 5.2 Oturum odası (aynı bağlantı)
+
+Görüşme ekranı açılınca odaya katılın. Oda Id'si = **oturum Id'si**: anlık soruda `question.session.id`, açık derste `lesson.id`, randevuda `privateRequest.session.sessionId`, genel olarak `activeSession.sessionId`. Yalnızca oturumun eğitmeni ve katılımcı öğrencileri, oturum **Live** iken girebilir.
 
 ```ts
 const room: RoomSnapshot = await conn.invoke("JoinSession", sessionId);   // tahtayı ve son altyazıları çiz
@@ -349,8 +555,8 @@ conn.on("roomMembers", (e: { sessionId: string; members: RoomMember[] }) => { /*
 conn.on("captionReceived", (c: Caption) => { /* isFinal=false: ara sonuç (son satırı güncelle), true: kesinleşti */ });
 conn.on("whiteboardOp", (e: { sessionId: string; by: string; op: WhiteboardOp }) => { /* tahtaya uygula */ });
 conn.on("drawPermissionChanged", (e: { sessionId: string; studentId: string; canDraw: boolean }) => {});
-conn.on("paceWarning", (w: PaceWarning) => { /* yalnızca eğitmene: "Biraz yavaşlayın" uyarısı */ });
-conn.on("sessionEnded", (e: { sessionId: string }) => { /* odayı kapat, puanlama ekranına geç */ });
+conn.on("paceWarning", (w: PaceWarning) => { /* yalnızca eğitmene: "Biraz yavaşlayın" */ });
+conn.on("sessionEnded", (e: { sessionId: string }) => { /* odayı kapat, puanlamaya geç */ });
 
 await conn.invoke("SendCaption", sessionId, text, isFinal, latencyMs /* veya null */);
 await conn.invoke("DrawWhiteboard", sessionId, op);                       // gönderen kendi tahtasına kendisi çizer
@@ -366,120 +572,332 @@ await conn.invoke("LeaveSession", sessionId);                             // ekr
 | `SetDrawPermission(sessionId, studentId, canDraw)` | eğitmen | Varsayılan: yalnızca eğitmen yazar |
 
 - Hatalar `invoke` içinde istisna olarak gelir (`HubException`, Türkçe mesaj): `try { ... } catch (e) { toast(e.message) }`.
-- Gönderen, kendi gönderdiği `captionReceived` / `whiteboardOp` olaylarını **almaz**; kendi ekranına kendisi uygular.
+- Gönderen kendi `captionReceived` / `whiteboardOp` olaylarını **almaz**; kendi ekranına kendisi uygular.
 - Yeniden bağlanınca (`onreconnected`) `JoinSession`'ı tekrar çağırıp tahtayı anlık görüntüden yeniden çizin.
-- **Konuşma hızı uyarısı:** eğitmenin kesin altyazılarından son 20 sn'de dakikada 150 kelimeyi aşarsa (`tooFast`) veya gönderilen `latencyMs` 3000'i aşarsa (`captionLag`) eğitmene `paceWarning` gelir (en fazla 15 sn'de bir).
+- **Konuşma hızı uyarısı:** eğitmenin kesin altyazılarından son 20 sn'de dakikada 150 kelime aşılırsa (`tooFast`) veya gönderilen `latencyMs` 3000'i aşarsa (`captionLag`) eğitmene `paceWarning` gelir (en fazla 15 sn'de bir).
 
-Bağlantı koparsa veya sayfa yenilenirse durumu REST ile toparlayın: öğrenci `GET /api/questions/current`, eğitmen `GET /api/volunteers/me/offer` ve `GET /api/volunteers/me`; canlı oturum için herkes `GET /api/sessions/active` (tarayıcıda oturum Id'si saklamaya gerek yok).
+### 5.3 Bağlantı koparsa / sayfa yenilenirse
+Durumu REST ile toparlayın (tarayıcıda oturum Id'si saklamaya gerek yok):
+- Herkes: `GET /api/sessions/active` → 200 ise "Devam eden oturumunuz var" bandı + [Odaya dön].
+- Öğrenci: `GET /api/questions/current`, `GET /api/private-requests/mine?active=true`.
+- Eğitmen: `GET /api/volunteers/me` (presence), `GET /api/volunteers/me/offer`, `GET /api/private-requests/mine?active=true`.
 
 ---
 
-## 6. Akışlar ve ekranlar
+## 6. Sayfa haritası
 
-### 6.1 Giriş ve kayıt
-- Tek giriş ekranı; kayıt için üç sekme veya seçim: Öğrenci / Gönüllü / Bağışçı.
-- **Öğrenci kaydı:** kademe seçilince sınıf seçenekleri daralsın (İlkokul 1-4, Ortaokul 5-8, Lise 9-12). "Duyma engelim var, altyazı istiyorum" onay kutusu = `needsCaptions`.
-- **Gönüllü kaydı:** çok satırlı iki bölüm:
-  - Yetkinlikler: her satırda tür seçimi. "Ders" ise kademe + ders (`/api/curriculum/subjects?level=`) + isteğe bağlı konu (`/api/curriculum?level=&subject=`). "Mentorluk" ise serbest metin alan.
-  - Müsaitlik: gün + başlangıç + bitiş saati.
-- Kayıttan sonra token gelir; gönüllü doğrudan "Onay bekleniyor" ekranına gider.
+Girişten sonra: Student → `/student`, Volunteer → `/volunteer` (onaylı değilse durum ekranı), Donor → `/donor`, Admin → `/admin`.
 
-### 6.2 Gönüllü onay durumu
+| Yol | Rol | Sayfa | Bölüm |
+|---|---|---|---|
+| `/login`, `/register` | misafir | Giriş, kayıt (Öğrenci / Gönüllü / Bağışçı) | [7.1](#71-giriş-ve-kayıt) |
+| `/student` | Student | Ana sayfa: soru sor + kısayollar | [7.3](#73-öğrenci-ana-sayfa-ve-soru-sor) |
+| `/student/lessons` | Student | Açık dersler + derslerim | [7.5](#75-açık-dersler) |
+| `/student/volunteers` | Student | Gönüllüleri incele | [7.4](#74-gönüllüleri-incele-ve-profil) |
+| `/student/volunteers/:id` | Student | Gönüllü profili + [Birebir ders iste] | [7.4](#74-gönüllüleri-incele-ve-profil) |
+| `/student/requests` | Student | Birebir isteklerim ve randevularım | [7.6](#76-birebir-özel-ders--mentorluk-randevusu) |
+| `/student/mentor` | Student | Yapay zeka kariyer mentoru | [7.8](#78-kariyer-mentoru) |
+| `/student/needs` | Student | İhtiyaç ilanlarım | [7.9](#79-bağış) |
+| `/student/profile` | Student | Profilim | [7.10](#710-profil-sayfaları) |
+| `/volunteer` | Volunteer | Panel: durum anahtarı, gelen çağrı, bugünkü randevular/dersler | [7.2](#72-gönüllü-onay-durumu), [7.3](#73-öğrenci-ana-sayfa-ve-soru-sor) |
+| `/volunteer/lessons` | Volunteer | Derslerim + ders aç | [7.5](#75-açık-dersler) |
+| `/volunteer/requests` | Volunteer | Gelen birebir istekler ve randevular | [7.6](#76-birebir-özel-ders--mentorluk-randevusu) |
+| `/volunteer/profile` | Volunteer | Profilim (yetkinlik, müsaitlik, puan ve yorumlarım) | [7.10](#710-profil-sayfaları) |
+| `/session/:sessionId` | Student, Volunteer | Oturum odası (üç tür için tek sayfa) | [7.7](#77-oturum-odası) |
+| `/donor` | Donor | İhtiyaç ilanları | [7.9](#79-bağış) |
+| `/donor/pledges` | Donor | Taahhütlerim | [7.9](#79-bağış) |
+| `/admin` | Admin | Gönüllü başvuruları | [7.11](#711-admin-paneli) |
+| `/admin/complaints` | Admin | Şikâyetler | [7.11](#711-admin-paneli) |
+| `/admin/needs` | Admin | İhtiyaç ilanları (denetim) | [7.11](#711-admin-paneli) |
+| `/complaints` | Student, Volunteer, Donor | Şikâyetlerim | [7.12](#712-şikâyet) |
+
+**Üst menü:**
+- Öğrenci: Soru sor · Dersler · Gönüllüler · İsteklerim (bekleyen sayısı rozeti) · Kariyer mentoru · İhtiyaçlarım · Profilim
+- Gönüllü: Panel · Derslerim · İstekler (sırası bende olan sayısı rozeti) · Profilim
+- Bağışçı: İhtiyaçlar · Taahhütlerim
+- Admin: Başvurular · Şikâyetler (açık sayısı rozeti) · İhtiyaçlar
+- Hepsinde sağ üstte kullanıcı adı, [Çıkış]; menüde "Şikâyetlerim" (admin hariç) kullanıcı menüsünde.
+
+**Her sayfanın üstünde (Student/Volunteer):** `GET /api/sessions/active` 200 dönerse "Devam eden bir oturumunuz var → [Odaya dön]" bandı.
+
+---
+
+## 7. Ekranlar ve akışlar
+
+### 7.1 Giriş ve kayıt
+- Tek giriş ekranı; kayıtta üç seçenek: Öğrenci / Gönüllü / Bağışçı.
+- **Öğrenci kaydı:** kademe seçilince sınıf seçenekleri daralsın (İlkokul 1-4, Ortaokul 5-8, Lise 9-12). Şehir (bağış ilanlarında görünür), ilgi alanları (kariyer mentoru kullanır), "Duyma engelim var, altyazı istiyorum" onay kutusu = `needsCaptions`.
+- **Gönüllü kaydı:** iki çok satırlı bölüm:
+  - Yetkinlikler: her satırda tür. "Ders" → kademe + ders (`/api/curriculum/subjects?level=`) + isteğe bağlı konu (`/api/curriculum?level=&subject=`). "Mentorluk" → serbest metin alan (ör. "Tıp").
+  - Müsaitlik: gün + başlangıç + bitiş (Türkiye saati). Bunlar birebir randevu önerilerinde "müsait saat" rozeti için kullanılır.
+  - Bio alanı önemli: yapay zeka eşleştirmesi bio'yu da kullanır; "Kendinizi ve nasıl anlattığınızı birkaç cümleyle yazın" ipucu.
+- Kayıttan sonra token gelir; gönüllü doğrudan onay durumu ekranına gider.
+
+### 7.2 Gönüllü onay durumu
 | `volunteerStatus` | Gösterilecek |
 |---|---|
-| `Pending` | "Başvurunuz inceleniyor." Profil düzenlenebilir, çağrı alınamaz. |
+| `Pending` | "Başvurunuz inceleniyor." Profil düzenlenebilir; çağrı, ders, istek yok. |
 | `Approved` | Gönüllü paneli |
 | `Rejected` | "Başvurunuz reddedildi" + `reviewNote` |
-| `Suspended` | "Hesabınız askıya alındı" + `reviewNote` |
+| `Suspended` | "Hesabınız askıya alındı" + `reviewNote` (şikâyet sonucu da olabilir) |
 
-### 6.3 Öğrenci: soru sor
+### 7.3 Öğrenci ana sayfa ve soru sor
+**Öğrenci ana sayfası (`/student`):**
+- Büyük soru kutusu: "Sorunu yaz, yapay zeka konusunu bulsun ve seni uygun gönüllüyle bağlasın."
+- Altında kartlar: Puanlanmayı bekleyen oturumlar (`GET /api/ratings/pending`), sıradaki randevum (`/api/private-requests/mine?active=true`), yaklaşan derslerim (`/api/lessons/mine`).
+
+**Soru akışı:**
 ```
 [Soru yaz] → POST /api/questions
   Analyzing/Matching  → "Sorun analiz ediliyor..." (kısa sürer)
-  Offered             → "Eğitmen aranıyor... (attemptCount. eğitmen)"  — konu: topicName
-  InSession           → "Eğitmen bağlandı: session.volunteerName" + [Görüşmeye katıl] (session.meetingUrl)
-  NoVolunteer         → "Şu an uygun eğitmen yok." + [Tekrar dene] [Gönüllüleri incele]
-  Completed           → teşekkür ekranı (puanlama sonraki adımda)
+  Offered             → "Eğitmen aranıyor... (attemptCount. eğitmen)" — konu: topicName (subject)
+  InSession           → "Eğitmen bağlandı: session.volunteerName" + [Görüşmeye katıl] → /session/{session.id}
+  NoVolunteer         → "Şu an uygun eğitmen yok." + [Tekrar dene] [Açık derslere bak] [Birebir ders iste]
+  Completed           → teşekkür + puanlama penceresi
   Cancelled           → soru ekranına dön
 ```
-- Aynı anda tek açık soru olabilir (409). Sayfa açılınca `GET /api/questions/current` ile açık soru varsa doğrudan durum ekranını göster.
+- Aynı anda tek açık soru (409). Sayfa açılınca `GET /api/questions/current` ile açık soru varsa durum ekranını göster.
+- `topicName` göster ("Yapay zeka sorunu **Oran ve Orantı** konusu olarak belirledi"); `difficulty`/`analysisConfidence` gösterme.
 - Oturum başlamadan [İptal] → `POST /api/questions/{id}/cancel`.
-- Görüşmeden çıkarken [Bitir] → `POST /api/questions/{id}/complete`.
 
-### 6.4 Gönüllü paneli
-- Üstte **müsaitlik anahtarı**: Available ↔ Offline (`PUT /api/volunteers/me/presence`). `Busy` iken devre dışı (çağrıda veya oturumda).
-- **Gelen çağrı penceresi** (`questionOffered`): soru metni, konu, sınıf, zorluk, öğrencinin adı, altyazı ihtiyacı rozeti, `expiresAt`'e göre **geri sayım**, [Kabul et] [Reddet].
-  - Kabul → `POST /api/offers/{offerId}/accept` → oturum ekranı (`session.meetingUrl`).
-  - Reddet → `POST /api/offers/{offerId}/reject` → eğitmen tekrar Available.
-  - Süre dolarsa `offerWithdrawn(timeout)` gelir ve eğitmen **Offline** yapılır: "Çağrıyı kaçırdınız, tekrar müsait olmak için anahtarı açın" uyarısı.
-  - 409 gelirse çağrı artık geçerli değildir (iptal/süre doldu): pencereyi kapat.
-- **Oturum ekranı:** görüntülü görüşme + [Oturumu bitir] (`POST /api/questions/{id}/complete`). `captionsEnabled` true ise "Bu öğrenci altyazı kullanıyor, tane tane konuşun" bilgisi.
+**Gönüllü paneli (`/volunteer`):**
+- Üstte **müsaitlik anahtarı**: Available ↔ Offline (`PUT /api/volunteers/me/presence`). `Busy` iken devre dışı ("Oturumdasınız").
+- **Gelen çağrı penceresi** (`questionOffered`, sayfa açılışında `GET /api/volunteers/me/offer`): soru metni, konu, sınıf, öğrencinin adı, altyazı rozeti, `expiresAt`'e göre geri sayım, [Kabul et] [Reddet].
+  - Kabul → `POST /api/offers/{offerId}/accept` → `/session/{question.session.id}`.
+  - Reddet → `POST /api/offers/{offerId}/reject`.
+  - Süre dolarsa `offerWithdrawn(timeout)` gelir ve eğitmen **Offline** yapılır: "Çağrıyı kaçırdınız, tekrar müsait olmak için anahtarı açın."
+  - 409 → çağrı artık geçerli değil: pencereyi kapat.
+- Altında: "Sırası bende olan istekler" (`/api/private-requests/mine?active=true` içinde `isMyTurn`), bugünkü randevular ve dersler (her birinde saat gelince [Başlat]).
 
-### 6.5 Oturum odası (görüntü + tahta + altyazı)
-Anlık soru oturumu ve açık ders aynı ekranı kullanır.
+### 7.4 Gönüllüleri incele ve profil
+- `GET /api/volunteers` filtreli liste (kademe, ders, mentorluk alanı, sadece müsaitler). Kartta ad, bölüm, üniversite, meslek, puan (★ 4.7 · 3 değerlendirme), yetkinlik etiketleri, müsaitlik rozeti.
+- Profil (`GET /api/volunteers/{id}`): bio, yetkinlikler, haftalık müsaitlik tablosu, yorumlar (`GET /api/volunteers/{id}/ratings`).
+- Butonlar: **[Birebir ders iste]** (Curriculum yetkinliği varsa) ve **[Mentorluk görüşmesi iste]** (Mentorship yetkinliği varsa) → [7.6](#76-birebir-özel-ders--mentorluk-randevusu)'daki form.
 
-- **Yerleşim:** bir yanda görüntü (Jitsi), yanında **dijital tahta**, altta **canlı altyazı** şeridi; üstte odadakiler ve [Oturumu bitir].
-- **Görüntü:** `meetingUrl` bir Jitsi odasıdır. Jitsi IFrame API (`https://meet.jit.si/external_api.js`) ile sayfaya gömün.
-- **Tahta:** HTML canvas. Kalem, düz çizgi/ok/dikdörtgen/elips, yazı, **formül** (LaTeX girilir, KaTeX ile çizilir; isterseniz MathLive ile görsel formül editörü), silgi, temizle, renk ve kalınlık. Her öğe bir `WhiteboardOp`; kalem çizgisini kalem kalkınca tek `stroke` olarak (uzun çizgide 100 ms'de bir aynı `id` ile güncelleyerek) gönderin. Öğrencide tahta salt okunur; eğitmen üye listesinden "kalem ver" ile yetki verebilir (`SetDrawPermission`).
-- **Altyazı:** `captionsEnabled` true ise eğitmenin tarayıcısında konuşma tanıma çalıştırın: Web Speech API (`webkitSpeechRecognition`, `lang = "tr-TR"`, `continuous = true`, `interimResults = true`; Chrome/Edge). Her sonucu `SendCaption` ile gönderin; ara sonuçta `isFinal=false`. `latencyMs` için: bir cümlenin ilk ara sonucu ile kesin sonucu arasındaki süre. Öğrencide altyazı şeridi büyük ve yüksek kontrastlı olsun.
-- **Eğitmene uyarı:** `paceWarning` gelince ekranın üstünde 5 sn'lik dikkat çekici bant: `tooFast` → "Biraz yavaşlayın, altyazı geride kalıyor (dakikada {wordsPerMinute} kelime)"; `captionLag` → "Altyazı gecikiyor, cümleler arasında kısa duraklar verin".
-- **Bitiş:** `sessionEnded` gelince odayı kapatıp puanlama ekranına geçin (bkz. 6.9).
+### 7.5 Açık dersler
+- **Öğrenci (`/student/lessons`):** liste (`GET /api/lessons`, filtre: kademe, ders, sadece boş yer olanlar). Kartta başlık, konu, eğitmen ve puanı, tarih-saat, `enrolledCount/capacity` çubuğu, altyazı rozeti. [Katıl] / [Kaydımı sil]. "Derslerim" sekmesi (`GET /api/lessons/mine`). Ders `Live` olunca kartta [Derse gir] → `/session/{lesson.id}`; `lessonStarted` bildirimi.
+- **Eğitmen (`/volunteer/lessons`):** "Ders aç" formu: başlık, açıklama, konu (yetkinlik kademe/derslerinden `GET /api/curriculum`), tarih-saat, süre, kontenjan. "Derslerim": [Başlat] (en erken 15 dk önce; öncesinde buton pasif + "15 dk kala açılır"), [İptal et], canlıyken [Derse gir] ve [Dersi bitir]. Ders canlıyken eğitmen `Busy` olur, anlık soru çağrısı almaz.
 
-### 6.6 Öğrenci: gönüllüleri incele
-- `GET /api/volunteers` ile filtreli liste (kademe, ders, mentorluk alanı, sadece müsaitler). Kartta ad, bölüm, üniversite, puan, yetkinlik etiketleri, müsaitlik saatleri.
-- Profil sayfası: `GET /api/volunteers/{id}`. "Birebir ders iste" butonu tasarlanabilir ama **backend henüz yok** (bkz. 7).
+### 7.6 Birebir özel ders / mentorluk randevusu
+Öğrenci bir gönüllüden belirli bir saat için ders veya mentorluk görüşmesi ister; saat uymazsa taraflar **karşı teklif** ile pazarlık eder ("19:00 olmaz, 21:00 olur"); biri kabul edince randevu oluşur.
 
-### 6.7 Admin paneli
-- Varsayılan sekme: bekleyen başvurular (`status=Pending`). Diğer sekmeler: Approved / Rejected / Suspended.
-- Detayda bölüm, üniversite, yetkinlikler, müsaitlik; not alanı + [Onayla] [Reddet] (Pending için) / [Askıya al] (Approved için) / [Yeniden onayla] (Rejected/Suspended için).
-- İzin verilmeyen geçişte 409 gelir; butonları duruma göre gösterin.
+**Durum makinesi:**
+```
+                 öğrenci gönderir
+                        ↓
+              ┌─ AwaitingVolunteer ─┐  (sıra gönüllüde)
+  gönüllü     │         ↑ öğrenci   │  gönüllü
+  kabul       │  karşı  │ karşı     │  reddeder → Rejected
+              │  teklif ↓ teklif    │
+              └── AwaitingStudent ──┘  (sıra öğrencide)
+                        ↓ sırası gelen kabul eder
+                     Accepted  → session: Scheduled → (gönüllü başlatır) Live → (gönüllü bitirir) Completed
+  Bekleyen istek: öğrenci geri çeker → Cancelled · son önerinin saati geçer → Expired
+  Kabul edilmiş, başlamamış randevu: iki taraf da iptal edebilir → Cancelled (session: Cancelled)
+```
 
-### 6.8 Açık dersler
-- **Öğrenci:** "Dersler" sayfası (`GET /api/lessons`, filtre: kademe, ders, sadece boş yer olanlar). Kartta başlık, konu, eğitmen ve puanı, tarih-saat, `enrolledCount/capacity`, altyazı rozeti. [Katıl] / [Kaydımı sil]. "Derslerim" (`GET /api/lessons/mine`). Ders `Live` olunca kartta [Derse gir] (oda ekranı) ve `lessonStarted` bildirimi.
-- **Eğitmen:** "Ders aç" formu: başlık, açıklama, konu (kendi yetkinlik kademesi/dersinden `GET /api/curriculum`), tarih-saat, süre, kontenjan. "Derslerim" listesinde [Başlat] (en erken 15 dk önce), [İptal et], canlıyken [Derse gir] ve [Dersi bitir]. Ders canlıyken eğitmen `Busy` olur, anlık soru çağrısı almaz.
+**İstek formu (gönüllü profilinden, modal):**
+- Tür: "Ders anlatımı" (`Curriculum`) / "Mentorluk görüşmesi" (`Mentorship`) — yalnızca gönüllünün sahip olduğu türler.
+- Ders anlatımıysa konu seçimi: gönüllünün yetkinlik kademe/derslerine göre `GET /api/curriculum?level=&subject=`.
+- Mesaj (10-2000): "Neyi anlamadığını kısaca yaz."
+- Tarih-saat + süre (15/30/45/60/90/120 dk). Gönüllünün haftalık müsaitlik saatlerini formun yanında gösterin ve o saatleri önerin ("Pzt 19:00-22:00"). Saat en az 30 dk sonra olmalı.
+- İsteğe bağlı not.
+- Gönder → `POST /api/private-requests` → "İsteğin gönderildi, gönüllünün yanıtı bekleniyor."
 
-### 6.9 Puanlama
-- Oturum bitince (`sessionEnded` veya `Completed` durumu) puanlama penceresi: 5 yıldız + isteğe bağlı yorum → `POST /api/sessions/{sessionId}/ratings`.
-  - Öğrenci eğitmeni puanlar (`rateeId` göndermez).
-  - Eğitmen anlık soru oturumunda öğrenciyi puanlar (`rateeId` gerekmez); açık derste isteğe bağlı, öğrenciyi seçer.
-- Girişte veya ana sayfada `GET /api/ratings/pending` boş değilse "Puanlamanızı bekleyen oturumlar" hatırlatması.
-- Gönüllü profil sayfasında yorumlar: `GET /api/volunteers/{id}/ratings`.
+**İsteklerim / Gelen istekler sayfası (`/student/requests`, `/volunteer/requests`):**
+- Sekmeler: "Bekleyenler" (`AwaitingVolunteer`, `AwaitingStudent`), "Randevular" (`Accepted`), "Geçmiş" (`Rejected`, `Cancelled`, `Expired`, biten randevular). Veri: `GET /api/private-requests/mine`.
+- Kartta: karşı tarafın adı (öğrenci için gönüllü adı + bölümü; gönüllü için öğrenci adı + kademe/sınıf), tür ve konu, mesaj, **geçerli öneri** (tarih-saat, süre, kim önerdi, not), `withinAvailability === false` ise "Gönüllünün müsait saatleri dışında" uyarı rozeti, durum etiketi.
+- `isMyTurn === true` ise kartta vurgulu: [Kabul et] [Başka saat öner] (+ gönüllüde [Reddet]). `isMyTurn === false` ise "Karşı tarafın yanıtı bekleniyor".
+- [Başka saat öner] → küçük form (tarih-saat, süre, not) → `POST /{id}/counter`.
+- Pazarlık geçmişi: `proposals` listesini sohbet gibi gösterin ("Öğrenci: Çar 19:00 (30 dk) — Akşam uygun" / "Gönüllü: Çar 21:00 (45 dk) — 19:00'da dersim var").
+- Öğrencide bekleyen istekte [İsteği geri çek] → `POST /{id}/cancel`.
+- **Randevu kartı** (`Accepted`): tarih-saat, geri sayım, altyazı rozeti, [Randevuyu iptal et] (başlamadan, iki taraf).
+  - Gönüllüde: saat gelince [Başlat] (`POST /{id}/start`, en erken 15 dk önce) → `/session/{session.sessionId}`. Canlıyken [Odaya gir], [Bitir] (`POST /{id}/complete`).
+  - Öğrencide: `session.status === "Live"` ise [Görüşmeye katıl] → `/session/{session.sessionId}`. `privateRequestUpdated` ile anında gelir.
+- `privateRequestUpdated` gelince ilgili kartı gelen nesneyle değiştirin ve toast gösterin ("Ayşe Yılmaz yeni bir saat önerdi", "Randevunuz onaylandı", "Randevunuz başladı").
 
-### 6.10 Kariyer mentoru (sohbet)
-- Öğrenci menüsünde "Kariyer mentoru" sayfası: sohbet balonları + mesaj kutusu. Sohbet geçmişini **frontend tutar** (state veya `sessionStorage`); her gönderimde geçmişin tamamını (son 20 mesaj) yollayın, cevabı `assistant` rolüyle geçmişe ekleyin.
-- Cevap 3-15 sn sürebilir: "Mentor yazıyor..." göstergesi; gönder butonunu cevap gelene kadar kapatın.
-- Cevabın altında `suggestedFields` etiketleri ve `suggestedMentors` kartları (ad, bölüm, üniversite, puan, `field` = "neden önerildi", müsaitse rozet). Karta tıklayınca gönüllü profili (`/volunteers/{id}`).
-- `source === "backend"` ise küçük bir not: "Yapay zeka mentoru şu an çevrimdışı, basit öneriler gösteriliyor."
+### 7.7 Oturum odası
+Üç oturum türü aynı sayfayı kullanır: `/session/:sessionId`. Sayfa açılınca `GET /api/sessions/active` ile türü, rolü ve `meetingUrl`'i alın; sonra `JoinSession(sessionId)`.
+
+- **Yerleşim:** solda görüntü (Jitsi), sağda **dijital tahta**, altta **canlı altyazı** şeridi; üstte başlık, odadakiler, [Oturumu bitir] (yalnızca bitirebilen kişi) ve [Şikâyet et] (küçük, menü içinde).
+- **Görüntü:** `meetingUrl` bir Jitsi odasıdır. Jitsi IFrame API (`https://meet.jit.si/external_api.js`) ile sayfaya gömün; kullanıcının görünen adını verin.
+- **Tahta:** HTML canvas. Kalem, düz çizgi/ok/dikdörtgen/elips, yazı, **formül** (LaTeX girilir, KaTeX ile çizilir; isterseniz MathLive ile görsel formül editörü), silgi, temizle, geri al (son öğe için `erase`), renk ve kalınlık. Kalem çizgisini kalem kalkınca tek `stroke` olarak (uzun çizgide 100 ms'de bir aynı `id` ile güncelleyerek) gönderin. Öğrencide tahta salt okunur; eğitmen üye listesinden "kalem ver" ile yetki verir (`SetDrawPermission`).
+- **Altyazı:** `captionsEnabled` true ise eğitmenin tarayıcısında konuşma tanıma çalışır: Web Speech API (`webkitSpeechRecognition`, `lang = "tr-TR"`, `continuous = true`, `interimResults = true`; Chrome/Edge). Her sonucu `SendCaption` ile gönderin; ara sonuçta `isFinal=false`. `latencyMs`: bir cümlenin ilk ara sonucu ile kesin sonucu arasındaki süre. Öğrencide altyazı şeridi büyük ve yüksek kontrastlı.
+- **Eğitmene uyarı:** `paceWarning` → ekranın üstünde 5 sn'lik bant: `tooFast` → "Biraz yavaşlayın, altyazı geride kalıyor (dakikada {wordsPerMinute} kelime)"; `captionLag` → "Altyazı gecikiyor, cümleler arasında kısa duraklar verin".
+- **Bitirme düğmesi türe göre:**
+  | Tür | Kim | Çağrı |
+  |---|---|---|
+  | `Instant` | öğrenci veya eğitmen | `POST /api/questions/{activeSession.questionId}/complete` |
+  | `Private` | eğitmen | `POST /api/private-requests/{id}/complete` (istek Id'si: `GET /api/private-requests/mine?active=true` içinde `session.sessionId` eşleşen) |
+  | `OpenLesson` | eğitmen | `POST /api/lessons/{sessionId}/complete` |
+- **Bitiş:** `sessionEnded` gelince `LeaveSession`, Jitsi'yi kapat, puanlama penceresi ([7.13](#713-puanlama)).
+
+### 7.8 Kariyer mentoru
+- "Kariyer mentoru" sayfası: sohbet balonları + mesaj kutusu. Geçmişi **frontend tutar** (state veya `sessionStorage`); her gönderimde son 20 mesajı yollayın, cevabı `assistant` rolüyle ekleyin.
+- Cevap 3-15 sn sürebilir: "Mentor yazıyor..." göstergesi; cevap gelene kadar gönder pasif.
+- Cevabın altında `suggestedFields` etiketleri ve `suggestedMentors` kartları (ad, bölüm, üniversite, puan, `field` = "neden önerildi", müsaitse rozet). Kartta [Profili gör] → `/student/volunteers/{id}` ve **[Mentorluk görüşmesi iste]** → [7.6](#76-birebir-özel-ders--mentorluk-randevusu) formu `kind: "Mentorship"` ile.
+- `source === "backend"` ise küçük not: "Yapay zeka mentoru şu an çevrimdışı, basit öneriler gösteriliyor."
 - İlk açılışta örnek sorular: "Hangi bölüm bana uygun?", "Bilgisayar mühendisliği nasıl bir bölüm?", "Sayısal mı eşit ağırlık mı seçmeliyim?"
 
+### 7.9 Bağış
+**Öğrenci: İhtiyaçlarım (`/student/needs`)**
+- Liste: `GET /api/donations/needs/mine`. Kartta başlık, kategori ikonu, `pledgedQuantity/quantity` ilerleme çubuğu, durum etiketi, teslim alınan adet.
+- Taahhütler (`pledges`): bağışçının adı, adet, not, durum. `Pledged` olanlarda **[Teslim aldım]** → `POST /api/donations/pledges/{id}/delivered`.
+- [Yeni ihtiyaç] formu: başlık, kategori (Kitap / Kırtasiye / Cihaz / Maddi destek / Diğer), adet, açıklama. En fazla 3 açık ilan. Formun üstünde: "Adres, telefon gibi kişisel bilgilerini yazma; ilanında yalnızca adın, sınıfın ve şehrin görünür."
+- [İlanı kapat] → `POST /api/donations/needs/{id}/close`.
+- `donationUpdated` → toast "İhtiyacın için {n} adet bağış sözü verildi" + kartı güncelle.
+
+**Bağışçı: İhtiyaçlar (`/donor`)**
+- `GET /api/donations/needs` (filtre: kategori, kademe, şehir). Kartta başlık, açıklama, kategori, "Elif · 7. sınıf · Van", ilerleme çubuğu, kalan adet (`quantity - pledgedQuantity`), [Destek ol].
+- [Destek ol] → adet (1..kalan) + not → `POST /api/donations/needs/{id}/pledges` → "Teşekkürler! Taahhüdün kaydedildi."
+- Bağışçının kendi taahhüdü kartın `pledges`'inde görünür ("Bu ilana 2 adet söz verdiniz").
+- Ana sayfanın üstünde küçük özet: kaç taahhüt, kaçı teslim edildi (`GET /api/donations/pledges/mine`'dan hesaplayın).
+
+**Bağışçı: Taahhütlerim (`/donor/pledges`)**
+- `GET /api/donations/pledges/mine`. Durum: Söz verildi / Teslim edildi / İptal. `Pledged` olanlarda [İptal et] → `POST /api/donations/pledges/{id}/cancel`.
+
+### 7.10 Profil sayfaları
+- **Öğrenci:** `GET/PUT /api/students/me`. Kademe, sınıf, şehir, ilgi alanları, altyazı tercihi.
+- **Gönüllü:** `GET/PUT /api/volunteers/me`. Bölüm, üniversite, meslek, bio, yetkinlikler, müsaitlik. Altında "Değerlendirmelerim" (`GET /api/volunteers/{myId}/ratings`) ve ortalama puan.
+
+### 7.11 Admin paneli
+**Başvurular (`/admin`):** sekmeler Pending / Approved / Rejected / Suspended (`GET /api/admin/volunteers?status=`). Detayda bölüm, üniversite, bio, yetkinlikler, müsaitlik; not alanı + duruma göre butonlar: Pending → [Onayla] [Reddet]; Approved → [Askıya al]; Rejected/Suspended → [Yeniden onayla]. İzin verilmeyen geçişte 409.
+
+**Şikâyetler (`/admin/complaints`):**
+- Sekmeler: Açık (`Open`), İnceleniyor (`UnderReview`), Kapananlar (`Resolved` + `Dismissed`), Tümü (`status` boş). `GET /api/admin/complaints?status=`.
+- Satırda: tarih, şikâyet eden (ad, rol), şikâyet edilen (ad, rol, **hakkındaki şikâyet sayısı** — 2 ve üstü kırmızı rozet, yasaklıysa "Yasaklı" rozeti), neden etiketi, oturum başlığı.
+- Detay paneli: açıklama, oturum türü/başlığı, iki kullanıcının e-postası. Butonlar:
+  - `Open` → [İncelemeye al] (`/review`).
+  - `Open`/`UnderReview` → [Haklı bul ve kapat] (işlem seçimi: Sadece kapat / Gönüllüyü askıya al — yalnızca şikâyet edilen gönüllüyse / Kullanıcıyı yasakla) + not → `/resolve`; [Yersiz bul] + not → `/dismiss`.
+  - Şikâyet edilen yasaklıysa [Yasağı kaldır] → `POST /api/admin/users/{id}/unban`. Askıdaki gönüllüyü geri almak için Başvurular sekmesindeki [Yeniden onayla].
+- "Yasakla" onay penceresi: "Bu kullanıcı hemen sistemden çıkarılacak ve giriş yapamayacak."
+
+**İhtiyaçlar (`/admin/needs`):** `GET /api/donations/needs` + detayda tüm taahhütler; uygunsuz ilanda [İlanı kapat].
+
+### 7.12 Şikâyet
+- **Nereden açılır:** oturum odasında (karşı taraf için; `sessionId` ile), puanlama penceresinde ("Bir sorun mu yaşadınız? Şikâyet et"), birebir istek kartında (karşı taraf için, `sessionId` yoksa boş), bağışçının ilan kartında / öğrencinin taahhüt satırında.
+- **Form (modal):** neden seçimi (aşağıdaki etiketlerle), açıklama (isteğe bağlı, 2000) → `POST /api/complaints` → "Şikâyetin alındı, ekibimiz inceleyecek."
+
+  | `reason` | Etiket |
+  |---|---|
+  | `InappropriateLanguage` | Uygunsuz dil veya davranış |
+  | `Harassment` | Taciz / rahatsız edici istek |
+  | `PersonalInfo` | Kişisel bilgi veya iletişim bilgisi istedi |
+  | `NoShow` | Oturuma gelmedi |
+  | `Spam` | Reklam / alakasız içerik |
+  | `Other` | Diğer |
+- **Şikâyetlerim (`/complaints`):** `GET /api/complaints/mine`: kimi, ne zaman, neden, durum (Alındı / İnceleniyor / Sonuçlandı / Kapatıldı). Admin notu kullanıcıya gösterilmez.
+
+### 7.13 Puanlama
+- Oturum bitince (`sessionEnded` veya `Completed` durumu) puanlama penceresi: 5 yıldız + isteğe bağlı yorum → `POST /api/sessions/{sessionId}/ratings`.
+  - Öğrenci eğitmeni puanlar (`rateeId` göndermez).
+  - Eğitmen anlık soru ve randevuda öğrenciyi puanlar (`rateeId` gerekmez); açık derste isteğe bağlı, öğrenciyi seçer.
+- Girişte/ana sayfada `GET /api/ratings/pending` boş değilse "Puanlamanızı bekleyen oturumlar" kartı.
+- Gönüllü profilinde yorumlar: `GET /api/volunteers/{id}/ratings`.
+
 ---
 
-## 7. Henüz backend'de olmayanlar
+## 8. Ortak bileşenler ve davranışlar
 
-Bu ekranları **mock veriyle** tasarlayabilirsiniz; gerçek API'ye bağlamayın, `TODO(backend)` ile işaretleyin.
-
-| Özellik | Planlanan adım |
+### 8.1 Bileşenler
+| Bileşen | Kullanıldığı yer |
 |---|---|
-| Birebir ders talebi + karşı teklif ("19:00 olmaz, 21:00 olur") | 6 |
-| Rezervasyon (müsaitlik saatlerinden) | 6 |
-| Bağış / ihtiyaç listesi | 6 |
-| Şikayet ve moderasyon ekranları | 6 |
+| `StatusBadge` (durum → renkli etiket) | soru, ders, istek, şikâyet, ilan, taahhüt |
+| `Countdown` (bitiş zamanına geri sayım) | gelen çağrı (30 sn), randevu/ders başlangıcı |
+| `StarRating` (okuma + seçme) | gönüllü kartı, puanlama |
+| `DateTimePicker` (yerel saat seçer, UTC ISO gönderir) | ders aç, istek, karşı teklif |
+| `AvailabilityTable` (haftalık müsaitlik) | gönüllü profili, istek formu |
+| `ProgressBar` | ders kontenjanı, ihtiyaç ilerlemesi |
+| `ComplaintDialog` | oda, puanlama, istek kartı, bağış |
+| `Toast` + SignalR olay bildirimleri | tüm sayfalar |
+| `EmptyState` | boş listeler ("Henüz isteğin yok — gönüllüleri incele") |
+| `ActiveSessionBanner` | Student/Volunteer sayfalarının üstü |
+
+### 8.2 Durum etiketleri
+| Tip | Değer → Etiket |
+|---|---|
+| `QuestionStatus` | Analyzing/Matching: Analiz ediliyor · Offered: Eğitmen aranıyor · InSession: Görüşmede · Completed: Tamamlandı · NoVolunteer: Uygun eğitmen yok · Cancelled: İptal edildi |
+| `SessionStatus` | Scheduled: Planlandı · Live: Canlı · Completed: Bitti · Cancelled: İptal edildi |
+| `PrivateRequestStatus` | AwaitingVolunteer: Gönüllünün yanıtı bekleniyor · AwaitingStudent: Öğrencinin yanıtı bekleniyor · Accepted: Randevu oluştu · Rejected: Reddedildi · Cancelled: İptal edildi · Expired: Süresi doldu |
+| `ComplaintStatus` | Open: Alındı · UnderReview: İnceleniyor · Resolved: Sonuçlandı · Dismissed: Kapatıldı |
+| `NeedCategory` | Book: Kitap · Stationery: Kırtasiye · Device: Cihaz · Financial: Maddi destek · Other: Diğer |
+| `DonationNeedStatus` | Open: Destek bekliyor · PartiallyMet: Kısmen karşılandı · Met: Karşılandı · Closed: Kapatıldı |
+| `PledgeStatus` | Pledged: Söz verildi · Delivered: Teslim edildi · Cancelled: İptal edildi |
+| `PresenceStatus` | Available: Müsait · Busy: Oturumda · Offline: Çevrimdışı |
+| `EducationLevel` | Ilkokul: İlkokul · Ortaokul: Ortaokul · Lise: Lise |
+
+### 8.3 Erişilebilirlik (projenin teması gereği önemli)
+- Altyazı şeridi: en az 20 px yazı, koyu zemin üzerine açık renk, ekran okuyucu için `aria-live="polite"`.
+- Tüm butonlarda görünür odak çerçevesi, ikon-butonlarda `aria-label`.
+- Renk tek başına bilgi taşımasın (durum etiketlerinde metin de olsun).
+- Mobil uyumlu (öğrencilerin çoğu telefondan bağlanır): oda ekranında görüntü üstte, tahta altta, altyazı sabit altta.
 
 ---
 
-## 8. Demo hesaplar (yalnızca yerel geliştirme)
+## 9. Mevcut frontend kodunda yapılacaklar
 
-Şifreler `backend/src/EsitEgitim.Api/appsettings.Development.json` → `Seed` bölümünde.
+`frontend/src` içinde şu an olanlar ve backend'e bağlanması gerekenler:
+
+| Dosya / yer | Durum | Yapılacak |
+|---|---|---|
+| `api/types.ts`, `api/endpoints.ts` | Eski tipler | [§3](#3-tipler-typescript) ve [§4](#4-endpointler)'teki tüm tip ve endpoint'leri ekleyin (özel istek, şikâyet, bağış, admin şikâyet, aktif oturum, puanlama, ders) |
+| `lib/activeSession.ts` | `TODO(backend)`: aktif oturum tarayıcıda tutuluyor | Kaldırın; `GET /api/sessions/active` kullanın |
+| `App.tsx` → `/session/:questionId` | Yalnızca anlık soru | `/session/:sessionId` yapın; türü `GET /api/sessions/active`'ten alın ([7.7](#77-oturum-odası)) |
+| `pages/session/SessionRoom.tsx` | Tahta ve altyazı `TODO(backend)` | SignalR odasına bağlayın: `JoinSession`, `DrawWhiteboard`, `whiteboardOp`, `SendCaption`, `captionReceived`, `paceWarning`, `SetDrawPermission`, `sessionEnded` ([§5.2](#52-oturum-odası-aynı-bağlantı)) |
+| `pages/student/AskPage.tsx` | Puanlama `TODO(backend)` | Bitişte puanlama penceresi ([7.13](#713-puanlama)) |
+| `pages/student/VolunteersPage.tsx` | Birebir talep `TODO(backend)` | [Birebir ders iste] / [Mentorluk görüşmesi iste] formu ([7.6](#76-birebir-özel-ders--mentorluk-randevusu)) |
+| `pages/donor/DonorHome.tsx` | Bağış `TODO(backend)` | `GET /api/donations/needs` + taahhüt ([7.9](#79-bağış)) |
+| `realtime/RealtimeContext.tsx` | Eski olaylar | `privateRequestUpdated`, `donationUpdated`, `lessonStarted`, `lessonCancelled`, `sessionEnded` ekleyin |
+| `components/Layout.tsx` | Kısıtlı menü | [§6](#6-sayfa-haritası)'daki menüler |
+| Yeni sayfalar | yok | Öğrenci: Dersler, İsteklerim, Kariyer mentoru, İhtiyaçlarım · Gönüllü: Derslerim, İstekler · Bağışçı: Taahhütlerim · Admin: Şikâyetler, İhtiyaçlar · Ortak: Şikâyetlerim |
+
+**Önerilen sıra** (demo için en değerli olandan): 1) oturum odası (tahta + altyazı) ve aktif oturum → 2) puanlama → 3) açık dersler → 4) birebir istek/randevu → 5) kariyer mentoru → 6) bağış → 7) şikâyet + admin şikâyet paneli.
+
+---
+
+## 10. Backend'de olmayanlar
+
+Bunlar için endpoint **yok**; uydurmayın. Gerekirse arayüzde gizleyin veya "Yakında" deyin.
+
+| Yok | Not |
+|---|---|
+| Şifre sıfırlama / e-posta doğrulama / şifre değiştirme | Demo hesaplarla çalışın |
+| Token yenileme (refresh) | 4 saat sonra yeniden giriş |
+| Profil fotoğrafı, dosya/görsel yükleme (soru fotoğrafı dahil) | Soru yalnızca metin; formül için oda tahtası |
+| Kullanıcılar arası mesajlaşma / sohbet | İletişim: istek mesajı, öneri notları ve oturum odası |
+| Öğrencinin geçmiş soruları listesi | Yalnızca `GET /api/questions/current` |
+| Bildirim geçmişi / okunmamış bildirim listesi | Bildirimler yalnızca anlık (SignalR); listeleri REST'ten çekin |
+| Admin: tüm kullanıcılar listesi, istatistik/dashboard endpoint'i | Admin şikâyet ve başvuru listeleri var; sayıları bu listelerin `totalCount`'undan alın |
+| Ödeme, para transferi, adres/telefon paylaşımı | Bağış yalnızca taahhüt kaydıdır |
+| Gönüllünün takvime tek tek "boş slot" açması | Haftalık müsaitlik + istek/karşı teklif ile randevu |
+| Hesap silme | — |
+
+---
+
+## 11. Demo hesaplar ve demo senaryosu
+
+Şifreler `backend/src/EsitEgitim.Api/appsettings.Development.json` → `Seed` bölümünde (yalnızca yerel geliştirme).
 
 | E-posta | Rol | Durum |
 |---|---|---|
 | admin@demo.local | Admin | |
-| ayse.gonullu@demo.local | Volunteer | Onaylı, Ortaokul/Lise Matematik |
-| mehmet.gonullu@demo.local | Volunteer | Onaylı, Lise Fizik, Ortaokul Fen |
-| zeynep.mentor@demo.local | Volunteer | Onaylı, Bilgisayar Müh. mentorluğu |
+| ayse.gonullu@demo.local | Volunteer | Onaylı, müsait · Ortaokul/Lise Matematik · ★4.7 (3 yorum) |
+| mehmet.gonullu@demo.local | Volunteer | Onaylı, müsait · Lise Fizik, Ortaokul Fen · ★4.5 |
+| selin.gonullu@demo.local | Volunteer | Onaylı, müsait · İlkokul Matematik/Türkçe, Ortaokul Türkçe |
+| zeynep.mentor@demo.local | Volunteer | Onaylı · Bilgisayar Müh. mentorluğu, Lise Matematik · Emre'den bekleyen mentorluk isteği var |
+| burak.mentor@demo.local | Volunteer | Onaylı, müsait · Tıp mentorluğu, Lise Biyoloji |
 | can.bekleyen@demo.local | Volunteer | Onay bekliyor |
-| elif.ogrenci@demo.local | Student | 7. sınıf, altyazı istiyor |
-| emre.ogrenci@demo.local | Student | 12. sınıf |
-| bagisci@demo.local | Donor | |
+| elif.ogrenci@demo.local | Student | 7. sınıf, Van, **altyazı istiyor** · 1 ihtiyaç ilanı |
+| emre.ogrenci@demo.local | Student | 12. sınıf, Şanlıurfa · ilgi: bilgisayar · 1 ilan (kısmen karşılanmış) |
+| mert.ogrenci@demo.local | Student | 4. sınıf, Hakkari · 2 ilan |
+| bagisci@demo.local | Donor | 1 taahhüt |
 
-Anlık soru akışını denemek için: bir tarayıcıda `ayse.gonullu` ile girip müsait olun, başka bir tarayıcıda (veya gizli pencerede) `elif.ogrenci` ile Matematik sorusu sorun.
+Demo verisi ayrıca: geçmiş oturumlar ve yorumlar, önümüzdeki 3 güne yayılmış 3 açık ders, 4 ihtiyaç ilanı, 1 bekleyen mentorluk isteği.
+
+**Demo senaryosu (jüri, ~5 dk):**
+1. **Anlık soru + yapay zeka:** `ayse.gonullu` ile girip müsait ol. Başka tarayıcıda `elif.ogrenci` ile "Bir işi 3 işçi 12 günde bitiriyorsa 4 işçi kaç günde bitirir?" sor → konu "Oran ve Orantı" bulunur, çağrı Ayşe'ye düşer → kabul.
+2. **Erişilebilir oda:** Elif altyazı istediği için altyazı açık; Ayşe tahtaya formül yazar, konuşur, altyazı akar; hızlı konuşunca "yavaşlayın" uyarısı → oturumu bitir → iki taraf puanlar.
+3. **Kariyer mentoru:** `emre.ogrenci` "Bilgisayarı seviyorum, hangi bölümü seçmeliyim?" → yapay zeka cevabı + Zeynep önerisi → [Mentorluk görüşmesi iste].
+4. **Randevu pazarlığı:** `zeynep.mentor` bekleyen isteğe karşı teklif verir → Emre kabul eder → randevu oluşur.
+5. **Bağış:** `bagisci` Mert'in tablet ilanına destek olur → Mert'e anlık bildirim.
+6. **Güvenlik:** Elif oturumdan şikâyet açar → `admin` şikâyeti görür, inceler, sonuçlandırır.

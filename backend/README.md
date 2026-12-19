@@ -43,10 +43,15 @@ dotnet ef migrations add <Ad> -p src/EsitEgitim.Infrastructure -s src/EsitEgitim
 | ayse.gonullu@demo.local | Volunteer | Onaylı, müsait – Ortaokul/Lise Matematik |
 | mehmet.gonullu@demo.local | Volunteer | Onaylı, müsait – Lise Fizik, Ortaokul Fen |
 | zeynep.mentor@demo.local | Volunteer | Onaylı, çevrimdışı – Bilgisayar Müh. mentorluğu |
+| burak.mentor@demo.local | Volunteer | Onaylı, müsait – Tıp mentorluğu, Lise Biyoloji |
+| selin.gonullu@demo.local | Volunteer | Onaylı, müsait – İlkokul Matematik/Türkçe, Ortaokul Türkçe |
 | can.bekleyen@demo.local | Volunteer | **Onay bekliyor** (admin onay ekranı için) |
-| elif.ogrenci@demo.local | Student | 7. sınıf, **altyazı ihtiyacı var** |
-| emre.ogrenci@demo.local | Student | 12. sınıf, bölüm kararsızı |
+| elif.ogrenci@demo.local | Student | 7. sınıf, Van, **altyazı ihtiyacı var** |
+| emre.ogrenci@demo.local | Student | 12. sınıf, Şanlıurfa, bölüm kararsızı |
+| mert.ogrenci@demo.local | Student | 4. sınıf, Hakkari |
 | bagisci@demo.local | Donor | |
+
+Demo etkinliği (yalnızca yoksa eklenir): geçmiş oturumlar ve puanlar (Ayşe ★4.67, Mehmet ★4.5), önümüzdeki 3 güne açık dersler (yaklaşan ders kalmadıysa her açılışta yeniden), 4 ihtiyaç ilanı + 1 taahhüt, Emre → Zeynep bekleyen mentorluk isteği. Temiz demo için veritabanını silip yeniden başlatın: `dotnet ef database drop` (ya da SSMS/`sqlcmd` ile `EsitEgitimDb`'yi silin).
 
 ## Endpoint'ler
 
@@ -85,15 +90,40 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 | GET | `/api/sessions/active` | giriş yapmış | Kullanıcının canlı oturumu (yoksa 204) |
 | POST | `/api/mentor/chat` | Student | Yapay zeka kariyer mentorluğu sohbeti (geçmişi frontend gönderir) |
 | GET | `/api/volunteers/{id}/ratings` | giriş yapmış | Gönüllünün aldığı yorumlar |
+| POST | `/api/private-requests` | Student | Gönüllüden birebir ders / mentorluk randevusu isteği (tarih-saat önerisiyle) |
+| GET | `/api/private-requests/mine?active=` | Student, Volunteer | Gönderilen / alınan istekler ve randevular |
+| GET | `/api/private-requests/{id}` | iki taraf | İstek + pazarlık geçmişi |
+| POST | `/api/private-requests/{id}/accept` \| `counter` | sırası gelen taraf | Son öneriyi kabul (randevu oluşur) / karşı teklif |
+| POST | `/api/private-requests/{id}/reject` | Volunteer | Bekleyen isteği reddet |
+| POST | `/api/private-requests/{id}/cancel` | Student (bekleyen), iki taraf (başlamamış randevu) | Geri çek / iptal |
+| POST | `/api/private-requests/{id}/start` \| `complete` | randevunun gönüllüsü | Randevuyu başlat (15 dk önceden) / bitir |
+| GET | `/api/complaints/reasons` | herkes | Şikâyet nedenleri |
+| POST | `/api/complaints` | Student, Volunteer, Donor | Şikâyet (karşılaşılmış kullanıcı için; günde 5) |
+| GET | `/api/complaints/mine` | Student, Volunteer, Donor | Şikâyetlerim |
+| GET | `/api/admin/complaints?status=` | Admin | Şikâyet listesi |
+| GET | `/api/admin/complaints/{id}` | Admin | Şikâyet ayrıntısı |
+| POST | `/api/admin/complaints/{id}/review` \| `resolve` \| `dismiss` | Admin | İncelemeye al / sonuçlandır (`None` \| `SuspendVolunteer` \| `BanUser`) / yersiz bul |
+| POST | `/api/admin/users/{id}/unban` | Admin | Yasağı kaldır |
+| GET | `/api/donations/needs?category=&level=&city=` | Donor, Admin | Açık ihtiyaç ilanları (öğrencinin yalnızca adı, sınıfı, şehri) |
+| POST | `/api/donations/needs` | Student | İhtiyaç ilanı (en fazla 3 açık) |
+| GET | `/api/donations/needs/mine` | Student | İlanlarım + taahhütler |
+| GET | `/api/donations/needs/{id}` | Donor, Admin, sahibi | İlan ayrıntısı |
+| POST | `/api/donations/needs/{id}/close` | sahibi, Admin | İlanı kapat |
+| POST | `/api/donations/needs/{id}/pledges` | Donor | Taahhüt (kalan adet kadar) |
+| GET | `/api/donations/pledges/mine` | Donor | Taahhütlerim |
+| POST | `/api/donations/pledges/{id}/cancel` | Donor | Teslim edilmemiş taahhüdü iptal |
+| POST | `/api/donations/pledges/{id}/delivered` | Student | Teslim aldım |
 | GET | `/api/curriculum?level=&grade=&subject=` | herkes | Müfredat konuları |
 | GET | `/api/curriculum/subjects?level=` | herkes | Ders adları |
 
 ### Kurallar
+- Yasaklanan kullanıcının (`IsBanned`) token'ı her istekte kontrol edilir: yasak anında 401, girişte 403.
+- Özel ders isteği: öğrenci başına en fazla 3 bekleyen, aynı gönüllüyle tek açık istek/randevu, istek başına en fazla 6 öneri; kabulde saat çakışması kontrol edilir; son önerinin saati geçen bekleyen istek `Expired` olur. Randevu bir `Private` oturumdur; oda, altyazı, puanlama diğer oturumlarla aynıdır.
 - Hatalar ProblemDetails biçiminde döner; doğrulama hatalarında `errors` alanı alan bazlı mesaj içerir.
 - Gönüllü kaydında en az bir yetkinlik ve bir müsaitlik dilimi zorunlu. Ders adı müfredatta o kademede bulunmalı; saatler `"HH:mm"`, aynı gün içinde çakışamaz.
 - Öğrenci sınıfı kademeyle uyumlu olmalı (İlkokul 1-4, Ortaokul 5-8, Lise 9-12).
 - Onay akışı: `Pending → Approved | Rejected`, `Approved → Suspended`, `Rejected | Suspended → Approved`. Askıya alınan gönüllü `Offline` olur ve aramalardan düşer.
-- Hız sınırları (`appsettings.json` → `RateLimits`, dakika başına, aşılınca 429 + `Retry-After`): tüm API kullanıcı (yoksa IP) başına 120; auth uçları IP başına 10; soru gönderme 3; yazma işlemleri (ders açma, derse kayıt/çıkış, puanlama, profil ve durum güncelleme) 20; mentorluk sohbeti 10. SignalR, `/health` ve Swagger genel sınırın dışında; oda metotlarının kendi saniyelik sınırları var.
+- Hız sınırları (`appsettings.json` → `RateLimits`, dakika başına, aşılınca 429 + `Retry-After`): tüm API kullanıcı (yoksa IP) başına 120; auth uçları IP başına 10; soru gönderme 3; yazma işlemleri (ders açma, derse kayıt/çıkış, puanlama, profil ve durum güncelleme, özel ders isteği işlemleri, şikâyet, ihtiyaç ilanı, taahhüt) 20; mentorluk sohbeti 10. SignalR, `/health` ve Swagger genel sınırın dışında; oda metotlarının kendi saniyelik sınırları var.
 - 5 hatalı şifrede hesap 5 dk kilitlenir (423).
 - `ApprovedVolunteer` yetki politikası (`[Authorize(Policy = Policies.ApprovedVolunteer)]`) yalnızca onaylı gönüllüleri geçirir ve durumu her istekte veritabanından okur; kuyruk/çağrı uçları bunu kullanacak.
 
@@ -126,6 +156,8 @@ Bağlantı: `/hubs/notifications?access_token=<JWT>` (`@microsoft/signalr` istem
 | `presenceChanged` | eğitmen | `{ presence }` (sistem Busy/Available/Offline yaptığında) |
 
 | `lessonStarted` / `lessonCancelled` | açık dersin kayıtlı öğrencileri | `{ lessonId, title, startsAt, meetingUrl }` |
+| `privateRequestUpdated` | özel ders isteğinin karşı tarafı | `PrivateRequestDto` (alıcının gözünden; `isMyTurn`, randevu başladıysa `session.meetingUrl`) |
+| `donationUpdated` | ilan sahibi öğrenci | `NeedDto` (taahhüt geldi / iptal edildi) |
 
 ### Canlı oturum odası
 
