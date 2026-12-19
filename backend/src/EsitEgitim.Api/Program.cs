@@ -4,7 +4,7 @@ using EsitEgitim.Infrastructure;
 using EsitEgitim.Infrastructure.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi;
+using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -57,9 +57,12 @@ builder.Services.AddSwaggerGen(c =>
         BearerFormat = "JWT",
         Description = "Giriş yaptıktan sonra alınan JWT token'ı girin."
     });
-    c.AddSecurityRequirement(doc => new OpenApiSecurityRequirement
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
-        [new OpenApiSecuritySchemeReference("Bearer", doc)] = []
+        [new OpenApiSecurityScheme
+        {
+            Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+        }] = Array.Empty<string>()
     });
 });
 

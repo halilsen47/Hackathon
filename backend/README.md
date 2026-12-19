@@ -1,4 +1,6 @@
-# EsitEgitim Backend (ASP.NET Core 10 + SQL Server)
+# EsitEgitim Backend (ASP.NET Core 9 + SQL Server)
+
+> .NET 9 hedeflenir (Visual Studio 2022 17.12+ ile açılır). `global.json` SDK 9.0.3xx kullanımını sabitler; makinede .NET 9 SDK kurulu olmalı.
 
 ## Çalıştırma
 
