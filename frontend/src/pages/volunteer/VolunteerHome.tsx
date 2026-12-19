@@ -1,13 +1,12 @@
 // Gönüllü paneli: onay durumu (§6.2), müsaitlik anahtarı ve gelen çağrı (§6.4).
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { offerApi, volunteerApi } from "../../api/endpoints";
+import { offerApi, sessionsApi, volunteerApi } from "../../api/endpoints";
 import { ApiError, errorMessage, parseUtc } from "../../api/http";
 import type { IncomingOffer, PresenceStatus, VolunteerProfile } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { Alert, Badge, Button, Card, PageHeader, Spinner } from "../../components/ui";
 import { cx } from "../../lib/cx";
-import { getActiveSession, setActiveSession } from "../../lib/activeSession";
 import { difficultyLabel, levelLabel, presenceLabel } from "../../lib/format";
 import { useHubEvent } from "../../realtime/RealtimeContext";
 
@@ -66,7 +65,15 @@ function ApprovedPanel({ profile, onProfile }: { profile: VolunteerProfile; onPr
   const [offer, setOffer] = useState<IncomingOffer | null>(null);
   const [notice, setNotice] = useState<{ tone: "amber" | "rose" | "sky"; text: string } | null>(null);
   const [toggling, setToggling] = useState(false);
-  const activeQuestion = presence === "Busy" ? getActiveSession() : null;
+  const [activeQuestion, setActiveQuestion] = useState<string | null>(null);
+
+  // Meşgulken canlı bir oturum varsa "Oturuma dön" (sayfa yenilendiyse odaya geri dönmek için).
+  useEffect(() => {
+    if (presence !== "Busy") { setActiveQuestion(null); return; }
+    sessionsApi.active()
+      .then((a) => setActiveQuestion(a?.questionId ?? null))
+      .catch(() => setActiveQuestion(null));
+  }, [presence]);
 
   const resync = useCallback(async () => {
     try {
@@ -160,7 +167,7 @@ function ApprovedPanel({ profile, onProfile }: { profile: VolunteerProfile; onPr
         <OfferDialog
           offer={offer}
           onClose={(n) => { setOffer(null); if (n) setNotice(n); }}
-          onAccepted={(questionId) => { setActiveSession(questionId); navigate(`/session/${questionId}`); }}
+          onAccepted={(questionId) => navigate(`/session/${questionId}`)}
         />
       )}
     </div>

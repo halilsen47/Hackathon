@@ -1,16 +1,16 @@
-// Oturum odası (frontend-guide §6.5): görüntü + dijital tahta + altyazı şeridi.
-// Görüntülü görüşme backend'in ürettiği Jitsi linkiyle çalışır.
-// Tahta ve canlı altyazı backend'de henüz yok (adım 4): yerleşim hazır, içerik mock.
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+// Oturum odası (frontend-guide §6.5): görüntü (Jitsi) + ortak dijital tahta + altyazı şeridi.
+// Tahta canlı odadan (SignalR) senkron çalışır: eğitmen yazar, öğrenci izler; eğitmen isterse öğrenciye kalem verir.
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { questionApi } from "../../api/endpoints";
 import { errorMessage } from "../../api/http";
-import type { Question } from "../../api/types";
+import type { Question, RoomMember } from "../../api/types";
 import { homePathFor, useAuth } from "../../auth/AuthContext";
+import { Whiteboard } from "../../components/Whiteboard";
 import { Alert, Badge, Button, ComingSoon, Spinner } from "../../components/ui";
 import { cx } from "../../lib/cx";
-import { useHubEvent } from "../../realtime/RealtimeContext";
-import { setActiveSession } from "../../lib/activeSession";
+import { useHubEvent, useRealtimeState } from "../../realtime/RealtimeContext";
+import { useLiveRoom } from "../../realtime/useLiveRoom";
 
 export function SessionRoom() {
   const { questionId = "" } = useParams();
@@ -19,33 +19,32 @@ export function SessionRoom() {
   const [q, setQ] = useState<Question | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ending, setEnding] = useState(false);
-  const isVolunteer = user?.roles.includes("Volunteer") ?? false;
 
   useEffect(() => {
     questionApi.get(questionId).then(setQ).catch((e) => setError(errorMessage(e)));
   }, [questionId]);
-
   useHubEvent("questionUpdated", (u) => { if (u.id === questionId) setQ(u); });
 
-  const leave = () => {
-    if (isVolunteer) setActiveSession(null);
-    navigate(homePathFor(user), { replace: true });
-  };
+  const s = q?.session ?? null;
+  const live = q?.status === "InSession";
+  const room = useLiveRoom(live && s ? s.id : null);
+  const hub = useRealtimeState();
+  const isHost = room.joined ? room.isHost : (s?.volunteerId === user?.id);
 
-  // Karşı taraf bitirirse herkes ana sayfaya döner.
-  const done = q?.status === "Completed" || q?.status === "Cancelled";
+  // Oturum bittiyse (karşı taraf bitirdi ya da sessionEnded geldi) ana sayfaya dön.
+  // TODO: puanlama ekranı (frontend-guide §6.9) buraya gelecek.
+  const done = room.ended || q?.status === "Completed" || q?.status === "Cancelled";
   useEffect(() => {
     if (!done) return;
-    if (isVolunteer) setActiveSession(null);
     const id = window.setTimeout(() => navigate(homePathFor(user), { replace: true }), 2500);
     return () => window.clearTimeout(id);
-  }, [done, isVolunteer, navigate, user]);
+  }, [done, navigate, user]);
 
   async function finish() {
     setEnding(true);
     try {
       await questionApi.complete(questionId);
-      leave();
+      navigate(homePathFor(user), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
       setEnding(false);
@@ -54,7 +53,6 @@ export function SessionRoom() {
 
   if (error && !q) return <Alert>{error}</Alert>;
   if (!q) return <Spinner label="Oturum yükleniyor" />;
-  const s = q.session;
   if (!s) return <Alert tone="amber">Bu soru için henüz bir oturum başlamadı.</Alert>;
 
   return (
@@ -63,7 +61,7 @@ export function SessionRoom() {
         <div>
           <h1 className="text-xl font-bold text-stone-900">{s.title || q.topicName || "Soru çözümü"}</h1>
           <p className="text-sm text-stone-500">
-            {isVolunteer ? `Öğrenci: ${s.studentName}` : `Eğitmen: ${s.volunteerName}`}
+            {isHost ? `Öğrenci: ${s.studentName}` : `Eğitmen: ${s.volunteerName}`}
             {q.subject && <> · {q.subject}</>}
           </p>
         </div>
@@ -74,19 +72,45 @@ export function SessionRoom() {
         </div>
       </div>
 
-      {isVolunteer && s.captionsEnabled && (
+      {isHost && s.captionsEnabled && (
         <Alert tone="amber">Bu öğrenci altyazı kullanıyor; tane tane ve biraz yavaş konuşun.</Alert>
       )}
       {error && <Alert>{error}</Alert>}
+      {room.error && (
+        <div className="flex items-start justify-between gap-3 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
+          <span>{room.error}</span>
+          <button onClick={room.clearError} className="font-semibold">Kapat</button>
+        </div>
+      )}
 
       <details className="rounded-lg bg-white px-4 py-2 text-sm ring-1 ring-stone-200">
         <summary className="cursor-pointer font-medium text-stone-600">Soru</summary>
         <p className="mt-2 text-stone-700">{q.text}</p>
       </details>
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <VideoPanel url={s.meetingUrl} className="lg:col-span-2" />
-        <Whiteboard className="lg:col-span-3" />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="space-y-4">
+          <VideoPanel url={s.meetingUrl} />
+          <MembersPanel
+            members={room.members}
+            joined={room.joined}
+            isHost={isHost}
+            me={user?.id}
+            onToggle={(m) => room.setDrawPermission(m.userId, !m.canDraw)}
+          />
+        </div>
+        <Whiteboard
+          className="order-first lg:order-none"
+          ops={room.board}
+          canDraw={room.joined && room.canDraw && !done}
+          canClear={isHost}
+          onOp={room.draw}
+          footer={!room.joined && !done ? (
+            <p className="px-3 py-2 text-xs text-stone-500">
+              {hub === "disconnected" ? "Anlık bağlantı kurulamadı; backend çalışıyor mu? Sayfayı yenileyin." : "Tahtaya bağlanılıyor…"}
+            </p>
+          ) : null}
+        />
       </div>
 
       {s.captionsEnabled && <CaptionStrip />}
@@ -94,18 +118,18 @@ export function SessionRoom() {
   );
 }
 
-function VideoPanel({ url, className }: { url: string | null; className?: string }) {
+function VideoPanel({ url }: { url: string | null }) {
   return (
-    <div className={cx("flex flex-col overflow-hidden rounded-2xl bg-stone-900 ring-1 ring-stone-800", className)}>
+    <div className="flex flex-col overflow-hidden rounded-2xl bg-stone-900 ring-1 ring-stone-800">
       {url ? (
         <iframe
           title="Görüntülü görüşme"
           src={url}
           allow="camera; microphone; display-capture; fullscreen; autoplay"
-          className="aspect-video w-full flex-1 lg:aspect-auto lg:min-h-[420px]"
+          className="aspect-video w-full"
         />
       ) : (
-        <div className="grid flex-1 place-items-center p-8 text-sm text-stone-400">Görüşme bağlantısı oluşturulmadı.</div>
+        <div className="grid aspect-video place-items-center p-8 text-sm text-stone-400">Görüşme bağlantısı oluşturulmadı.</div>
       )}
       {url && (
         <a href={url} target="_blank" rel="noreferrer" className="px-4 py-2 text-xs text-stone-300 hover:text-white">
@@ -116,94 +140,42 @@ function VideoPanel({ url, className }: { url: string | null; className?: string
   );
 }
 
-/** Basit kalem tahtası. TODO(backend): çizimleri oturumdakilere anlık yansıtma (adım 4). */
-function Whiteboard({ className }: { className?: string }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const drawing = useRef(false);
-  const [tool, setTool] = useState<"pen" | "eraser">("pen");
-  const [color, setColor] = useState("#1c1917");
-
-  useEffect(() => {
-    const c = canvasRef.current;
-    if (!c) return;
-    const resize = () => {
-      const r = c.getBoundingClientRect();
-      const snapshot = c.width ? c.toDataURL() : null;
-      c.width = r.width * devicePixelRatio;
-      c.height = r.height * devicePixelRatio;
-      const ctx = c.getContext("2d");
-      if (!ctx) return;
-      ctx.scale(devicePixelRatio, devicePixelRatio);
-      if (snapshot) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0, r.width, r.height); img.src = snapshot; }
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(c);
-    return () => ro.disconnect();
-  }, []);
-
-  const pos = (e: PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top] as const;
-  };
-  const down = (e: PointerEvent<HTMLCanvasElement>) => {
-    const ctx = e.currentTarget.getContext("2d");
-    if (!ctx) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drawing.current = true;
-    const [x, y] = pos(e);
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-  };
-  const move = (e: PointerEvent<HTMLCanvasElement>) => {
-    if (!drawing.current) return;
-    const ctx = e.currentTarget.getContext("2d");
-    if (!ctx) return;
-    const [x, y] = pos(e);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
-    ctx.lineWidth = tool === "eraser" ? 24 : 3;
-    ctx.strokeStyle = color;
-    ctx.lineTo(x, y);
-    ctx.stroke();
-  };
-  const up = () => { drawing.current = false; };
-  const clear = () => {
-    const c = canvasRef.current;
-    c?.getContext("2d")?.clearRect(0, 0, c.width, c.height);
-  };
-
+function MembersPanel({ members, joined, isHost, me, onToggle }: {
+  members: RoomMember[]; joined: boolean; isHost: boolean; me?: string; onToggle: (m: RoomMember) => void;
+}) {
   return (
-    <div className={cx("flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200", className)}>
-      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-3 py-2">
-        <span className="mr-1 text-sm font-semibold text-stone-700">Tahta</span>
-        {["#1c1917", "#0f766e", "#2563eb", "#dc2626"].map((c) => (
-          <button
-            key={c}
-            aria-label="Kalem rengi"
-            onClick={() => { setColor(c); setTool("pen"); }}
-            className={cx("size-6 rounded-full ring-2 ring-offset-1", tool === "pen" && color === c ? "ring-stone-800" : "ring-transparent")}
-            style={{ background: c }}
-          />
-        ))}
-        <Button variant={tool === "eraser" ? "secondary" : "ghost"} className="px-2 py-1" onClick={() => setTool("eraser")}>Silgi</Button>
-        <Button variant="ghost" className="px-2 py-1" onClick={clear}>Temizle</Button>
-        <span className="ml-auto"><ComingSoon>karşı tarafa yansıma</ComingSoon></span>
-      </div>
-      <canvas
-        ref={canvasRef}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerLeave={up}
-        className="min-h-[420px] w-full flex-1 touch-none cursor-crosshair bg-[radial-gradient(circle,#e7e5e4_1px,transparent_1px)] [background-size:20px_20px]"
-      />
+    <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
+      <h2 className="mb-2 text-sm font-semibold text-stone-700">Odadakiler</h2>
+      {!joined ? <p className="text-sm text-stone-500">Bağlanılıyor…</p> : (
+        <ul className="space-y-1.5">
+          {members.map((m) => (
+            <li key={m.userId} className="flex items-center justify-between gap-2 text-sm">
+              <span className="flex items-center gap-2">
+                <span className="size-2 rounded-full bg-emerald-500" />
+                <span className="font-medium text-stone-800">{m.name}{m.userId === me && " (siz)"}</span>
+                <span className="text-xs text-stone-500">{m.role === "Volunteer" ? "Eğitmen" : "Öğrenci"}</span>
+              </span>
+              {m.role === "Student" && (isHost ? (
+                <button
+                  onClick={() => onToggle(m)}
+                  className={cx(
+                    "rounded-full px-3 py-1 text-xs font-semibold ring-1",
+                    m.canDraw ? "bg-brand-700 text-white ring-brand-700" : "text-stone-700 ring-stone-300 hover:bg-stone-50",
+                  )}
+                >
+                  {m.canDraw ? "✎ Kalemi geri al" : "✎ Kalem ver"}
+                </button>
+              ) : m.canDraw && <Badge tone="brand">✎ Kalem açık</Badge>)}
+            </li>
+          ))}
+          {members.length === 1 && <li className="text-xs text-stone-400">Karşı taraf henüz odaya girmedi.</li>}
+        </ul>
+      )}
     </div>
   );
 }
 
-/** TODO(backend): canlı altyazı akışı ve "daha yavaş konuşun" uyarısı (adım 4). */
+/** TODO: canlı altyazı (Web Speech API → SendCaption, captionReceived) ve paceWarning bir sonraki adımda. */
 function CaptionStrip() {
   return (
     <div className="rounded-2xl bg-stone-900 px-6 py-4 text-center">

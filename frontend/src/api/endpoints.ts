@@ -2,7 +2,7 @@
 // backend'de yoksa ekranı mock veriyle yapın ve `TODO(backend)` ile işaretleyin.
 import { api } from "./http";
 import type {
-  AuthResponse, CurrentUser, CurriculumTopic, EducationLevel, IncomingOffer, LoginRequest,
+  ActiveSession, AuthResponse, CurrentUser, CurriculumTopic, EducationLevel, IncomingOffer, LoginRequest,
   PagedResult, Question, RegisterDonorRequest, RegisterStudentRequest, RegisterVolunteerRequest,
   StudentProfile, UpdateStudentProfileRequest, UpdateVolunteerProfileRequest,
   VolunteerApprovalStatus, VolunteerProfile, VolunteerPublic,
@@ -76,4 +76,9 @@ export const adminApi = {
     api<VolunteerProfile>(`/api/admin/volunteers/${id}/reject`, { method: "POST", body: { note } }),
   suspend: (id: string, note?: string) =>
     api<VolunteerProfile>(`/api/admin/volunteers/${id}/suspend`, { method: "POST", body: { note } }),
+};
+
+export const sessionsApi = {
+  /** Kullanıcının şu an canlı oturumu; yoksa 204 (undefined). Sayfa yenilenince odaya dönmek için. */
+  active: () => api<ActiveSession | undefined>("/api/sessions/active"),
 };

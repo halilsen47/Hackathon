@@ -106,3 +106,46 @@ export interface IncomingOffer {
 // ---------- SignalR olayları (frontend-guide §5)
 export interface OfferWithdrawnEvent { offerId: string; reason: "timeout" | "cancelled" }
 export interface PresenceChangedEvent { presence: PresenceStatus }
+
+// ---------- Canlı oturum (frontend-guide §3 "Canlı oturum odası", §5)
+export type SessionType = "Instant" | "Private" | "OpenLesson";
+
+export interface ActiveSession {
+  sessionId: string; type: SessionType; title: string;
+  meetingUrl: string | null; captionsEnabled: boolean; startsAt: string;
+  isVolunteer: boolean;
+  questionId: string | null;           // anlık soru oturumunda dolu
+}
+
+export interface RoomMember { userId: string; name: string; role: "Volunteer" | "Student"; canDraw: boolean }
+export interface Caption {
+  sessionId: string; speakerId: string; speakerName: string; text: string; isFinal: boolean; at: string;
+}
+export interface RoomSnapshot {        // JoinSession dönüşü
+  sessionId: string; title: string; role: "Volunteer" | "Student"; canDraw: boolean;
+  captionsEnabled: boolean; members: RoomMember[];
+  whiteboard: WhiteboardOp[];          // tahtanın şu anki hali (geç katılan için)
+  captions: Caption[];
+}
+export interface PaceWarning {
+  sessionId: string; reason: "tooFast" | "captionLag";
+  wordsPerMinute: number; limit: number; latencyMs: number | null;
+}
+
+/**
+ * Tahta işlemleri. Koordinatlar 0-1 arası (tahta genişliği/yüksekliğine oranla).
+ * Frontend kuralı: width ve size, tahta genişliğinin 1/1000'i cinsindendir (ekran boyutundan bağımsız).
+ * Aynı id ile tekrar gönderilen stroke/shape/text/formula öncekini günceller.
+ */
+export type ShapeKind = "line" | "arrow" | "rect" | "ellipse";
+export type DrawableOp =
+  | { type: "stroke"; id: string; points: number[]; color: string; width: number }
+  | { type: "shape"; id: string; kind: ShapeKind; x1: number; y1: number; x2: number; y2: number; color: string; width: number }
+  | { type: "text"; id: string; x: number; y: number; text: string; color: string; size: number }
+  | { type: "formula"; id: string; x: number; y: number; latex: string; color: string; size: number };
+export type WhiteboardOp =
+  | DrawableOp
+  | { type: "erase"; targetId: string }
+  | { type: "clear" };
+
+export interface LessonEvent { lessonId: string; title: string; startsAt: string; meetingUrl: string | null }

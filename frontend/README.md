@@ -25,14 +25,14 @@ src/
     http.ts          fetch sarmalayıcı: token, ProblemDetails hataları, 401 → çıkış, UTC tarih
     endpoints.ts     Tüm endpoint fonksiyonları (frontend-guide §4)
   auth/              AuthContext (giriş/çıkış, /me), rol korumalı rotalar
-  realtime/          SignalR bağlantısı + useHubEvent("questionOffered", ...) kancası
+  realtime/          SignalR bağlantısı, useHubEvent / useHubInvoke, useLiveRoom (canlı oda)
   components/        ui.tsx (Button, Field, Card...), Layout, gönüllü form alanları
   lib/               Türkçe etiketler, tarih biçimi, müfredat önbelleği, yardımcılar
   pages/
     auth/            Giriş, kayıt (Öğrenci / Gönüllü / Bağışçı)
     student/         Soru sor (anlık soru akışı), gönüllüleri incele, gönüllü profili
     volunteer/       Panel: onay durumu, müsaitlik anahtarı, gelen çağrı penceresi
-    session/         Oturum odası: görüntü (Jitsi) + dijital tahta + altyazı şeridi
+    session/         Oturum odası: görüntü (Jitsi) + ortak dijital tahta + altyazı şeridi
     admin/           Gönüllü başvuruları: onayla / reddet / askıya al
     donor/           Karşılama (bağış ekranları backend'i bekliyor)
     ProfilePages.tsx Öğrenci ve gönüllü profil düzenleme
@@ -58,9 +58,17 @@ src/
 - Hata mesajı için `errorMessage(err)` fonksiyonunu kullanın. Form alanı hataları için `err.field("Grade")` kullanılır; eşleşme büyük/küçük harf duyarsızdır.
 - Zamanlar UTC gelir, `parseUtc()` / `formatDateTime()` ile gösterin.
 
-## Bekleyen backend işleri (`TODO(backend)`)
+## Dijital tahta
 
-- Canlı altyazı ve "daha yavaş konuşun" uyarısı. Oturum odasındaki altyazı şeridi hazır.
-- Dijital tahtanın karşı tarafa yansıması. Tahta şu an yalnızca yerel çalışıyor.
-- Oturum sonu puanlama, birebir talep ve karşı teklif, rezervasyon, açık dersler, bağış ve şikayet ekranları.
-- Gönüllünün aktif oturumunu döndüren bir endpoint yok. "Oturuma dön" bağlantısı şimdilik tarayıcıda tutulan soru Id'siyle çalışıyor.
+`components/Whiteboard.tsx` + `realtime/useLiveRoom.ts`. Oda SignalR üzerinden çalışır (`JoinSession`, `DrawWhiteboard`, `SetDrawPermission`, `whiteboardOp`, `roomMembers`, `drawPermissionChanged`).
+
+- Eğitmen her zaman yazar. Öğrenci yalnızca izler, eğitmen "Kalem ver" derse o da yazabilir.
+- Araçlar: kalem, çizgi, ok, dikdörtgen, elips, yazı, formül (LaTeX, KaTeX ile), silgi, geri al. Temizle yalnızca eğitmende.
+- Koordinatlar 0-1 arası, tahta oranı sabittir (16:10). Kalınlık ve yazı boyutu tahta genişliğinin 1/1000'i cinsindendir. Böylece farklı ekranlarda aynı görünür.
+- Kalem çizgisi çizilirken 100 ms'de bir aynı `id` ile gönderilir, karşı taraf canlı görür. Uzun çizgi 16 KB sınırını aşmasın diye parçalara bölünür.
+- Odaya geç giren ya da sayfayı yenileyen kişi tahtanın son halini `JoinSession` anlık görüntüsünden alır.
+
+## Sıradaki işler
+
+- Canlı altyazı (Web Speech API → `SendCaption`) ve `paceWarning` uyarısı. Backend hazır, oturum odasındaki şerit yer tutucu.
+- Puanlama ve açık dersler: backend hazır. Birebir talep, rezervasyon, bağış ve şikayet: backend bekleniyor.
