@@ -480,3 +480,8 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Python / yapay zeka servisi
+.venv/
+ai/data/topic_emb.npy
+ai/data/topic_emb_meta.json
