@@ -6,7 +6,7 @@ Bu depo 3 kişilik bir hackathon projesidir: eğitimde fırsat eşitliği için 
 |---|---|---|
 | `frontend/` | Frontend (Vite + React + TS) | [`docs/frontend-guide.md`](docs/frontend-guide.md) |
 | `backend/` | Backend (ASP.NET Core 9 + SQL Server) | [`backend/README.md`](backend/README.md) |
-| `ai/` | Yapay zeka servisi (Ollama) | [`docs/ai-contract.md`](docs/ai-contract.md) |
+| `ai/` | Yapay zeka servisi (Ollama) | [`docs/ai-contract.md`](docs/ai-contract.md); backend ile birlikte deneme: [`docs/ai-integration-test.md`](docs/ai-integration-test.md) |
 | `shared/` | Ortak veri: `curriculum.json` (MEB konu listesi) | Kodları değiştirme, yalnızca ekle |
 
 Kurallar:

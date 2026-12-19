@@ -15,7 +15,7 @@ public class AiOptions
     public const string Section = "Ai";
     /// <summary>"Mock" (varsayılan) veya "Http".</summary>
     public string Mode { get; set; } = "Mock";
-    public string BaseUrl { get; set; } = "http://localhost:8000/";
+    public string BaseUrl { get; set; } = "http://127.0.0.1:8000/"; // localhost: Windows önce IPv6 dener, uvicorn yalnız IPv4 dinler → her çağrıda ~2 sn kayıp
     public int TimeoutSeconds { get; set; } = 8;
 }
 

@@ -2,7 +2,7 @@
 
 Backend, yapay zeka servisini iki HTTP uç noktasıyla çağırır. Servis durumsuzdur (veritabanı tutmaz); ihtiyaç duyduğu her şey istekte gelir.
 
-- Varsayılan adres: `http://localhost:8000/` (backend: `appsettings.json` → `Ai:BaseUrl`)
+- Varsayılan adres: `http://127.0.0.1:8000/` (backend: `appsettings.json` → `Ai:BaseUrl`). `localhost` yazılmaz: Windows önce IPv6'yı dener, uvicorn yalnız IPv4 dinlediği için her çağrıda ~2 sn kaybedilir.
 - Backend varsayılan olarak servisi çağırır (`Ai:Mode = "Http"`). `"Mock"` yapılırsa servis hiç çağrılmaz.
 - Zaman aşımı 8 sn. Servis hata verir veya yetişemezse backend kendi basit kural tabanlı analizine düşer; akış durmaz.
 - JSON alan adları camelCase, enum'lar metin: `"Ilkokul" | "Ortaokul" | "Lise"`, `"Curriculum" | "Mentorship"`.
