@@ -16,6 +16,8 @@ public class RateLimitOptions
     public int QuestionPerMinute { get; set; } = 3;
     /// <summary>Yazma işlemleri (ders açma, kayıt, puanlama, profil/durum güncelleme): kullanıcı başına.</summary>
     public int WritePerMinute { get; set; } = 20;
+    /// <summary>Mentorluk sohbeti (yapay zeka metin üretir, pahalı): kullanıcı başına.</summary>
+    public int MentorPerMinute { get; set; } = 10;
 }
 
 public static class RateLimitPolicies
@@ -23,6 +25,7 @@ public static class RateLimitPolicies
     public const string Auth = "auth";
     public const string Question = "question";
     public const string Write = "write";
+    public const string Mentor = "mentor";
 
     public static IServiceCollection AddAppRateLimiting(this IServiceCollection services, IConfiguration config)
     {
@@ -55,6 +58,7 @@ public static class RateLimitPolicies
             o.AddPolicy(Auth, http => PerMinute(http.Connection.RemoteIpAddress?.ToString() ?? "unknown", opt.AuthPerMinute));
             o.AddPolicy(Question, http => PerMinute(UserOrIp(http), opt.QuestionPerMinute));
             o.AddPolicy(Write, http => PerMinute(UserOrIp(http), opt.WritePerMinute));
+            o.AddPolicy(Mentor, http => PerMinute(UserOrIp(http), opt.MentorPerMinute));
         });
     }
 

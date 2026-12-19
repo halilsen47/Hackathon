@@ -83,6 +83,7 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 | POST | `/api/sessions/{id}/ratings` | oturumun tarafları | Puan (1-5) + yorum, 7 gün içinde bir kez |
 | GET | `/api/ratings/pending` | giriş yapmış | Puanlanmayı bekleyen oturumlar |
 | GET | `/api/sessions/active` | giriş yapmış | Kullanıcının canlı oturumu (yoksa 204) |
+| POST | `/api/mentor/chat` | Student | Yapay zeka kariyer mentorluğu sohbeti (geçmişi frontend gönderir) |
 | GET | `/api/volunteers/{id}/ratings` | giriş yapmış | Gönüllünün aldığı yorumlar |
 | GET | `/api/curriculum?level=&grade=&subject=` | herkes | Müfredat konuları |
 | GET | `/api/curriculum/subjects?level=` | herkes | Ders adları |
@@ -92,7 +93,7 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 - Gönüllü kaydında en az bir yetkinlik ve bir müsaitlik dilimi zorunlu. Ders adı müfredatta o kademede bulunmalı; saatler `"HH:mm"`, aynı gün içinde çakışamaz.
 - Öğrenci sınıfı kademeyle uyumlu olmalı (İlkokul 1-4, Ortaokul 5-8, Lise 9-12).
 - Onay akışı: `Pending → Approved | Rejected`, `Approved → Suspended`, `Rejected | Suspended → Approved`. Askıya alınan gönüllü `Offline` olur ve aramalardan düşer.
-- Hız sınırları (`appsettings.json` → `RateLimits`, dakika başına, aşılınca 429 + `Retry-After`): tüm API kullanıcı (yoksa IP) başına 120; auth uçları IP başına 10; soru gönderme 3; yazma işlemleri (ders açma, derse kayıt/çıkış, puanlama, profil ve durum güncelleme) 20. SignalR, `/health` ve Swagger genel sınırın dışında; oda metotlarının kendi saniyelik sınırları var.
+- Hız sınırları (`appsettings.json` → `RateLimits`, dakika başına, aşılınca 429 + `Retry-After`): tüm API kullanıcı (yoksa IP) başına 120; auth uçları IP başına 10; soru gönderme 3; yazma işlemleri (ders açma, derse kayıt/çıkış, puanlama, profil ve durum güncelleme) 20; mentorluk sohbeti 10. SignalR, `/health` ve Swagger genel sınırın dışında; oda metotlarının kendi saniyelik sınırları var.
 - 5 hatalı şifrede hesap 5 dk kilitlenir (423).
 - `ApprovedVolunteer` yetki politikası (`[Authorize(Policy = Policies.ApprovedVolunteer)]`) yalnızca onaylı gönüllüleri geçirir ve durumu her istekte veritabanından okur; kuyruk/çağrı uçları bunu kullanacak.
 

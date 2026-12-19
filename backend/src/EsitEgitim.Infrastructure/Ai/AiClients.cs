@@ -16,7 +16,10 @@ public class AiOptions
     /// <summary>"Mock" (varsayılan) veya "Http".</summary>
     public string Mode { get; set; } = "Mock";
     public string BaseUrl { get; set; } = "http://127.0.0.1:8000/"; // localhost: Windows önce IPv6 dener, uvicorn yalnız IPv4 dinler → her çağrıda ~2 sn kayıp
+    /// <summary>/analyze ve /rank için bekleme süresi (öğrenci bu sırada bekler).</summary>
     public int TimeoutSeconds { get; set; } = 8;
+    /// <summary>/mentor/chat için bekleme süresi (cevap metni üretildiği için daha uzun).</summary>
+    public int MentorTimeoutSeconds { get; set; } = 30;
 }
 
 /// <summary>
@@ -26,6 +29,34 @@ public class AiOptions
 /// </summary>
 public class MockAiClient(AppDbContext db) : IAiClient
 {
+    /// <summary>
+    /// Yapay zeka servisine ulaşılamazken mentorluk sohbeti: sabit bir cevap ve öğrencinin
+    /// mesajlarındaki/ilgi alanlarındaki kelimelerle mentorluk alanı veya bölümü eşleşen mentorlar.
+    /// </summary>
+    public Task<AiMentorChatResult> MentorChatAsync(AiMentorChatRequest request, CancellationToken ct)
+    {
+        var words = Tokenize(string.Join(' ', request.Messages.Where(m => m.Role == "user").TakeLast(3).Select(m => m.Content))
+                             + " " + request.Student.Interests);
+        var matches = request.Mentors
+            .Select(m => new
+            {
+                Mentor = m,
+                Hits = m.MentorshipFields.Append(m.Department)
+                    .Select(f => (Field: f, Score: Matches(Tokenize(f), words)))
+                    .OrderByDescending(x => x.Score).First()
+            })
+            .Where(x => x.Hits.Score > 0)
+            .OrderByDescending(x => x.Hits.Score).ThenByDescending(x => x.Mentor.IsAvailable).ThenByDescending(x => x.Mentor.RatingAverage)
+            .Take(3)
+            .Select(x => new AiSuggestedMentor(x.Mentor.VolunteerId, x.Hits.Field, Math.Min(1, 0.3 * x.Hits.Score)))
+            .ToList();
+
+        var reply = matches.Count > 0
+            ? "Yapay zeka mentoru şu an yanıt veremiyor. Yazdıklarına göre aşağıdaki gönüllü mentorlarla görüşerek ilk elden bilgi alabilirsin."
+            : "Yapay zeka mentoru şu an yanıt veremiyor. Biraz sonra tekrar dene ya da mentorluk veren gönüllüleri incele.";
+        return Task.FromResult(new AiMentorChatResult(reply, matches.Select(m => m.Field).Distinct().ToList(), matches, "backend"));
+    }
+
     private static readonly CultureInfo Tr = new("tr-TR");
     private static readonly char[] Separators = " \t\r\n.,;:!?()[]{}\"'/\\+-*=<>%^".ToCharArray();
 
@@ -88,8 +119,39 @@ public class MockAiClient(AppDbContext db) : IAiClient
 /// Gerçek yapay zeka servisi (docs/ai-contract.md). Hata veya zaman aşımında
 /// akış durmasın diye MockAiClient'a düşer.
 /// </summary>
-public class HttpAiClient(HttpClient http, MockAiClient fallback, ILogger<HttpAiClient> logger) : IAiClient
+public class HttpAiClient(
+    HttpClient http,
+    MockAiClient fallback,
+    Microsoft.Extensions.Options.IOptions<AiOptions> options,
+    ILogger<HttpAiClient> logger) : IAiClient
 {
+    private readonly AiOptions _opt = options.Value;
+
+    public async Task<AiMentorChatResult> MentorChatAsync(AiMentorChatRequest request, CancellationToken ct)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(_opt.MentorTimeoutSeconds));
+            using var response = await http.PostAsJsonAsync("mentor/chat", request, Json, timeout.Token);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<AiMentorChatResult>(Json, timeout.Token)
+                   ?? throw new JsonException("Boş cevap.");
+        }
+        catch (Exception ex) when (IsServiceError(ex, ct))
+        {
+            logger.LogWarning("Yapay zeka /mentor/chat çağrısı başarısız ({Error}); yedek cevap kullanılıyor.", ex.Message);
+            return await fallback.MentorChatAsync(request, ct);
+        }
+    }
+
+    private CancellationTokenSource Timeout(CancellationToken ct)
+    {
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(_opt.TimeoutSeconds));
+        return cts;
+    }
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
@@ -99,9 +161,10 @@ public class HttpAiClient(HttpClient http, MockAiClient fallback, ILogger<HttpAi
     {
         try
         {
-            using var response = await http.PostAsJsonAsync("analyze", request, Json, ct);
+            using var timeout = Timeout(ct);
+            using var response = await http.PostAsJsonAsync("analyze", request, Json, timeout.Token);
             response.EnsureSuccessStatusCode();
-            return await response.Content.ReadFromJsonAsync<AnalyzeResult>(Json, ct)
+            return await response.Content.ReadFromJsonAsync<AnalyzeResult>(Json, timeout.Token)
                    ?? throw new JsonException("Boş cevap.");
         }
         catch (Exception ex) when (IsServiceError(ex, ct))
@@ -115,9 +178,10 @@ public class HttpAiClient(HttpClient http, MockAiClient fallback, ILogger<HttpAi
     {
         try
         {
-            using var response = await http.PostAsJsonAsync("rank", request, Json, ct);
+            using var timeout = Timeout(ct);
+            using var response = await http.PostAsJsonAsync("rank", request, Json, timeout.Token);
             response.EnsureSuccessStatusCode();
-            var body = await response.Content.ReadFromJsonAsync<RankResponse>(Json, ct)
+            var body = await response.Content.ReadFromJsonAsync<RankResponse>(Json, timeout.Token)
                        ?? throw new JsonException("Boş cevap.");
             return body.Ranking;
         }
@@ -130,7 +194,7 @@ public class HttpAiClient(HttpClient http, MockAiClient fallback, ILogger<HttpAi
 
     private static bool IsServiceError(Exception ex, CancellationToken ct) =>
         !ct.IsCancellationRequested
-        && ex is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException;
+        && ex is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException;
 
     private sealed record RankResponse(List<RankedVolunteer> Ranking);
 }

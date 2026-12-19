@@ -8,7 +8,7 @@ Bu belge frontend geliştiricisi ve onun kullandığı yapay zeka asistanı içi
 > 3. Bu belge ile Swagger çelişirse **Swagger doğrudur** (`http://localhost:5031/swagger/v1/swagger.json`).
 > 4. "Henüz yok" bölümündeki özellikleri backend hazır olmadan gerçek API'ye bağlama.
 
-Son güncelleme: backend 5. adım (aktif oturum endpoint'i, genel/yazma hız sınırları; kayıt/giriş, profiller, admin onayı, anlık soru kuyruğu, canlı oturum odası: altyazı + dijital tahta + konuşma hızı uyarısı, açık dersler, puanlama).
+Son güncelleme: backend 5. adım + mentorluk sohbeti (aktif oturum endpoint'i, genel/yazma hız sınırları; kayıt/giriş, profiller, admin onayı, anlık soru kuyruğu, canlı oturum odası: altyazı + dijital tahta + konuşma hızı uyarısı, açık dersler, puanlama).
 
 ---
 
@@ -211,6 +211,21 @@ interface PendingRating {             // puanlama hatırlatması
 }
 interface VolunteerReview { score: number; comment: string | null; raterFirstName: string; sessionType: string; createdAt: string; }
 
+// ---------- Yapay zeka kariyer mentorluğu (yalnızca Student)
+interface MentorChatMessage { role: "user" | "assistant"; content: string; }   // content: 1-1000 karakter
+interface MentorChatRequest { messages: MentorChatMessage[]; }                 // 1-20 mesaj, son mesaj "user"
+interface MentorSuggestion {
+  volunteerId: string; fullName: string; department: string; university: string | null;
+  field: string;                       // neden önerildi (eşleşen bölüm/alan)
+  ratingAverage: number; ratingCount: number; presence: PresenceStatus;
+}
+interface MentorChatReply {
+  reply: string;
+  suggestedFields: string[];           // en fazla 3 bölüm adı
+  suggestedMentors: MentorSuggestion[];// en fazla 3
+  source: "llm" | "fallback" | "backend"; // "backend": yapay zeka kapalı, basit cevap
+}
+
 // ---------- Aktif oturum (sayfa yenileme / başka cihazdan dönüş)
 interface ActiveSession {
   sessionId: string; type: "Instant" | "Private" | "OpenLesson"; title: string;
@@ -282,6 +297,7 @@ type WhiteboardOp =
 | POST | `/api/lessons/{id}/cancel` | dersin eğitmeni | → `Lesson` (başlamadan; kayıtlılara `lessonCancelled`) |
 | POST | `/api/sessions/{sessionId}/ratings` | oturumun öğrencisi / eğitmeni | `CreateRatingRequest` → `Rating` (bitişten sonra 7 gün, kişi başı bir kez) |
 | GET | `/api/ratings/pending` | giriş yapmış | → `PendingRating[]` |
+| POST | `/api/mentor/chat` | Student | `MentorChatRequest` → `MentorChatReply` (dakikada 10; cevap birkaç saniye sürebilir) |
 | GET | `/api/sessions/active` | giriş yapmış | → `ActiveSession` veya **204** (canlı oturum yok). Sayfa yenilenince odaya dönmek için |
 | GET | `/api/volunteers/{id}/ratings?page=&pageSize=` | giriş yapmış | → `PagedResult<VolunteerReview>` |
 | GET | `/api/admin/volunteers?status=Pending&page=&pageSize=` | Admin | → `PagedResult<VolunteerProfile>` |
@@ -409,6 +425,15 @@ Anlık soru oturumu ve açık ders aynı ekranı kullanır.
 - **Eğitmene uyarı:** `paceWarning` gelince ekranın üstünde 5 sn'lik dikkat çekici bant: `tooFast` → "Biraz yavaşlayın, altyazı geride kalıyor (dakikada {wordsPerMinute} kelime)"; `captionLag` → "Altyazı gecikiyor, cümleler arasında kısa duraklar verin".
 - **Bitiş:** `sessionEnded` gelince odayı kapatıp puanlama ekranına geçin (bkz. 6.9).
 
+### 6.6 Öğrenci: gönüllüleri incele
+- `GET /api/volunteers` ile filtreli liste (kademe, ders, mentorluk alanı, sadece müsaitler). Kartta ad, bölüm, üniversite, puan, yetkinlik etiketleri, müsaitlik saatleri.
+- Profil sayfası: `GET /api/volunteers/{id}`. "Birebir ders iste" butonu tasarlanabilir ama **backend henüz yok** (bkz. 7).
+
+### 6.7 Admin paneli
+- Varsayılan sekme: bekleyen başvurular (`status=Pending`). Diğer sekmeler: Approved / Rejected / Suspended.
+- Detayda bölüm, üniversite, yetkinlikler, müsaitlik; not alanı + [Onayla] [Reddet] (Pending için) / [Askıya al] (Approved için) / [Yeniden onayla] (Rejected/Suspended için).
+- İzin verilmeyen geçişte 409 gelir; butonları duruma göre gösterin.
+
 ### 6.8 Açık dersler
 - **Öğrenci:** "Dersler" sayfası (`GET /api/lessons`, filtre: kademe, ders, sadece boş yer olanlar). Kartta başlık, konu, eğitmen ve puanı, tarih-saat, `enrolledCount/capacity`, altyazı rozeti. [Katıl] / [Kaydımı sil]. "Derslerim" (`GET /api/lessons/mine`). Ders `Live` olunca kartta [Derse gir] (oda ekranı) ve `lessonStarted` bildirimi.
 - **Eğitmen:** "Ders aç" formu: başlık, açıklama, konu (kendi yetkinlik kademesi/dersinden `GET /api/curriculum`), tarih-saat, süre, kontenjan. "Derslerim" listesinde [Başlat] (en erken 15 dk önce), [İptal et], canlıyken [Derse gir] ve [Dersi bitir]. Ders canlıyken eğitmen `Busy` olur, anlık soru çağrısı almaz.
@@ -420,14 +445,12 @@ Anlık soru oturumu ve açık ders aynı ekranı kullanır.
 - Girişte veya ana sayfada `GET /api/ratings/pending` boş değilse "Puanlamanızı bekleyen oturumlar" hatırlatması.
 - Gönüllü profil sayfasında yorumlar: `GET /api/volunteers/{id}/ratings`.
 
-### 6.6 Öğrenci: gönüllüleri incele
-- `GET /api/volunteers` ile filtreli liste (kademe, ders, mentorluk alanı, sadece müsaitler). Kartta ad, bölüm, üniversite, puan, yetkinlik etiketleri, müsaitlik saatleri.
-- Profil sayfası: `GET /api/volunteers/{id}`. "Birebir ders iste" butonu tasarlanabilir ama **backend henüz yok** (bkz. 7).
-
-### 6.7 Admin paneli
-- Varsayılan sekme: bekleyen başvurular (`status=Pending`). Diğer sekmeler: Approved / Rejected / Suspended.
-- Detayda bölüm, üniversite, yetkinlikler, müsaitlik; not alanı + [Onayla] [Reddet] (Pending için) / [Askıya al] (Approved için) / [Yeniden onayla] (Rejected/Suspended için).
-- İzin verilmeyen geçişte 409 gelir; butonları duruma göre gösterin.
+### 6.10 Kariyer mentoru (sohbet)
+- Öğrenci menüsünde "Kariyer mentoru" sayfası: sohbet balonları + mesaj kutusu. Sohbet geçmişini **frontend tutar** (state veya `sessionStorage`); her gönderimde geçmişin tamamını (son 20 mesaj) yollayın, cevabı `assistant` rolüyle geçmişe ekleyin.
+- Cevap 3-15 sn sürebilir: "Mentor yazıyor..." göstergesi; gönder butonunu cevap gelene kadar kapatın.
+- Cevabın altında `suggestedFields` etiketleri ve `suggestedMentors` kartları (ad, bölüm, üniversite, puan, `field` = "neden önerildi", müsaitse rozet). Karta tıklayınca gönüllü profili (`/volunteers/{id}`).
+- `source === "backend"` ise küçük bir not: "Yapay zeka mentoru şu an çevrimdışı, basit öneriler gösteriliyor."
+- İlk açılışta örnek sorular: "Hangi bölüm bana uygun?", "Bilgisayar mühendisliği nasıl bir bölüm?", "Sayısal mı eşit ağırlık mı seçmeliyim?"
 
 ---
 
@@ -441,7 +464,6 @@ Bu ekranları **mock veriyle** tasarlayabilirsiniz; gerçek API'ye bağlamayın,
 | Rezervasyon (müsaitlik saatlerinden) | 6 |
 | Bağış / ihtiyaç listesi | 6 |
 | Şikayet ve moderasyon ekranları | 6 |
-| Yapay zeka kariyer mentorluğu sohbeti | yapay zeka servisi ile birlikte |
 
 ---
 

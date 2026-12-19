@@ -26,8 +26,29 @@ public record RankRequest(RankQuestion Question, IReadOnlyList<RankCandidate> Ca
 /// <summary>Score 0-1 arası; yüksek olan önce.</summary>
 public record RankedVolunteer(Guid VolunteerId, double Score);
 
+// ---------- /mentor/chat (kariyer mentorluğu sohbeti)
+
+public record AiMentorStudent(EducationLevel? Level, int? Grade, string? Interests);
+
+/// <param name="Role">"user" (öğrenci) veya "assistant" (önceki yapay zeka cevabı).</param>
+public record AiChatMessage(string Role, string Content);
+
+public record AiMentorInfo(
+    Guid VolunteerId, string FirstName, string Department, string? University, string? Occupation,
+    IReadOnlyList<string> MentorshipFields, double RatingAverage, int RatingCount, bool IsAvailable);
+
+public record AiMentorChatRequest(AiMentorStudent Student, IReadOnlyList<AiChatMessage> Messages, IReadOnlyList<AiMentorInfo> Mentors);
+
+public record AiSuggestedMentor(Guid VolunteerId, string Field, double Score);
+
+/// <param name="Source">"llm", "fallback" (servisin kendi yedeği) veya "backend" (servise ulaşılamadı).</param>
+public record AiMentorChatResult(
+    string Reply, IReadOnlyList<string> SuggestedFields, IReadOnlyList<AiSuggestedMentor> SuggestedMentors, string Source);
+
 public interface IAiClient
 {
+    Task<AiMentorChatResult> MentorChatAsync(AiMentorChatRequest request, CancellationToken ct);
+
     Task<AnalyzeResult> AnalyzeAsync(AnalyzeRequest request, CancellationToken ct);
     Task<IReadOnlyList<RankedVolunteer>> RankAsync(RankRequest request, CancellationToken ct);
 }

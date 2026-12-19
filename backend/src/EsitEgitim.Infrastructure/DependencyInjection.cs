@@ -5,7 +5,9 @@ using EsitEgitim.Core.Application.Questions;
 using EsitEgitim.Core.Application.Lessons;
 using EsitEgitim.Core.Application.Live;
 using EsitEgitim.Core.Application.Ratings;
+using EsitEgitim.Core.Application.Mentor;
 using EsitEgitim.Infrastructure.Ai;
+using EsitEgitim.Infrastructure.Mentor;
 using EsitEgitim.Infrastructure.Lessons;
 using EsitEgitim.Infrastructure.Live;
 using EsitEgitim.Infrastructure.Ratings;
@@ -65,16 +67,19 @@ public static class DependencyInjection
         services.AddScoped<ILiveSessionService, LiveSessionService>();
         services.AddScoped<ILessonService, LessonService>();
         services.AddScoped<IRatingService, RatingService>();
+        services.AddScoped<IMentorService, MentorService>();
 
         // Yapay zeka: "Mock" (varsayılan) veya "Http" (docs/ai-contract.md)
         var ai = config.GetSection(AiOptions.Section).Get<AiOptions>() ?? new AiOptions();
+        services.Configure<AiOptions>(config.GetSection(AiOptions.Section));
         services.AddScoped<MockAiClient>();
         if (ai.Mode.Equals("Http", StringComparison.OrdinalIgnoreCase))
         {
             services.AddHttpClient<HttpAiClient>(c =>
             {
                 c.BaseAddress = new Uri(ai.BaseUrl.TrimEnd('/') + "/");
-                c.Timeout = TimeSpan.FromSeconds(ai.TimeoutSeconds);
+                // Asıl süreler çağrı başına (AiOptions.TimeoutSeconds / MentorTimeoutSeconds); bu yalnızca üst sınır
+                c.Timeout = TimeSpan.FromSeconds(Math.Max(ai.TimeoutSeconds, ai.MentorTimeoutSeconds) + 5);
             });
             services.AddScoped<IAiClient>(sp => sp.GetRequiredService<HttpAiClient>());
         }
