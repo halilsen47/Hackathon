@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -94,6 +95,29 @@ def embed_texts(texts: list[str], batch: int = 16) -> np.ndarray:
     arr = np.asarray(vecs, dtype=np.float32)
     arr /= np.linalg.norm(arr, axis=1, keepdims=True) + 1e-12  # kosinüs için normalize
     return arr
+
+
+_EMB_CACHE: "OrderedDict[str, np.ndarray]" = OrderedDict()
+_EMB_CACHE_MAX = 5000
+
+
+def embed_cached(texts: list[str]) -> np.ndarray:
+    """Aynı metni bir kez embed eder (bölüm adları, gönüllü bio'ları). Anahtar: metnin özeti.
+
+    Metin değişirse anahtar da değişir; eski kayıt en az kullanılan olarak zamanla düşer.
+    """
+    keys = [hashlib.sha256(t.encode("utf-8")).hexdigest() for t in texts]
+    missing = list(dict.fromkeys(t for t, k in zip(texts, keys) if k not in _EMB_CACHE))
+    if missing:
+        for t, v in zip(missing, embed_texts(missing)):
+            _EMB_CACHE[hashlib.sha256(t.encode("utf-8")).hexdigest()] = v
+    out = []
+    for k in keys:
+        _EMB_CACHE.move_to_end(k)
+        out.append(_EMB_CACHE[k])
+    while len(_EMB_CACHE) > _EMB_CACHE_MAX:
+        _EMB_CACHE.popitem(last=False)
+    return np.asarray(out, dtype=np.float32).reshape(len(texts), -1)
 
 
 def build_index() -> tuple[list[Topic], np.ndarray]:
