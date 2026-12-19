@@ -28,7 +28,7 @@ uvicorn app.main:app --port 8000
 |---|---|---|---|
 | `GET /health` | Durum | | – |
 | `POST /analyze` | Sorunun konusu, zorluğu, güveni | bge-m3 ile kademedeki en yakın 5 konu → qwen3:8b JSON şemasıyla seçer (kod uyduramaz) | 2–4 sn |
-| `POST /rank` | Aday eğitmenleri sıralar | 0.65 yetkinlik uyumu + 0.15 bölüm benzerliği + 0.20 puan (LLM yok) | < 0.5 sn |
+| `POST /rank` | Aday eğitmenleri sıralar | 0.60 yetkinlik uyumu + 0.12 bölüm + 0.18 puan + 0.10 bio benzerliği (LLM yok; bio LLM'e verilmez, boş bio nötr 0.5) | < 0.5 sn |
 
 Sözleşme alanlarına ek olarak bilgi amaçlı alanlar döner (`topic`, `alternatives`, `needsClarification`, `source`, `latencyMs`, `breakdown`); backend bunları yok sayar.
 

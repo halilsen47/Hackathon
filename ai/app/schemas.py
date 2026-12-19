@@ -74,6 +74,7 @@ class RankCandidate(BaseModel):
     university: str | None = None
     ratingAverage: float = 0
     ratingCount: int = 0
+    bio: str | None = Field(None, description="Gönüllünün kendi yazdığı tanıtım (en fazla 500 karakter kullanılır)")
     expertises: list[RankExpertise] = Field(default_factory=list)
 
 
@@ -86,7 +87,7 @@ class RankedVolunteer(BaseModel):
     volunteerId: str
     score: float
     # ek bilgi: skorun bileşenleri (jüriye/hata ayıklamaya açıklama için)
-    breakdown: dict[str, float] = Field(default_factory=dict)
+    breakdown: dict[str, float | None] = Field(default_factory=dict)
 
 
 class RankResponse(BaseModel):
