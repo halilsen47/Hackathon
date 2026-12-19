@@ -70,7 +70,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return <div className={cx("rounded-2xl bg-white p-6 shadow-sm ring-1 ring-stone-200", className)}>{children}</div>;
 }
 
-type Tone = "neutral" | "brand" | "amber" | "rose" | "sky" | "green";
+import type { Tone } from "../lib/format";
 const toneCls: Record<Tone, string> = {
   neutral: "bg-stone-100 text-stone-700",
   brand: "bg-brand-50 text-brand-800 ring-brand-200",
@@ -128,3 +128,67 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
+
+/** [etiket, renk] çiftinden durum rozeti (lib/format.ts → *StatusLabel). */
+export function StatusBadge({ value }: { value: [string, Tone] }) {
+  return <Badge tone={value[1]}>{value[0]}</Badge>;
+}
+
+export function ProgressBar({ value, max, label }: { value: number; max: number; label?: string }) {
+  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
+  return (
+    <div>
+      <div className="h-2 overflow-hidden rounded-full bg-stone-200" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} aria-label={label}>
+        <div className="h-full rounded-full bg-brand-600 transition-[width]" style={{ width: `${pct}%` }} />
+      </div>
+      {label && <p className="mt-1 text-xs text-stone-500">{label}</p>}
+    </div>
+  );
+}
+
+/** Ekranın ortasında pencere. Esc ve arka plana tıklama kapatır. */
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-stone-900/50 p-4"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
+    >
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx("w-full rounded-2xl bg-white shadow-2xl", wide ? "max-w-2xl" : "max-w-md")}>
+        <div className="flex items-center justify-between border-b border-stone-200 px-5 py-3">
+          <h2 className="font-bold text-stone-900">{title}</h2>
+          <button onClick={onClose} aria-label="Kapat" className="grid size-8 place-items-center rounded-lg text-xl text-stone-500 hover:bg-stone-100">×</button>
+        </div>
+        <div className="p-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Yıldız puanı: onChange verilirse seçilebilir. */
+export function StarRating({ value, onChange, size = "text-2xl" }: { value: number; onChange?: (v: number) => void; size?: string }) {
+  return (
+    <div className={cx("flex gap-0.5", size)} role={onChange ? "radiogroup" : "img"} aria-label={`${value} / 5 yıldız`}>
+      {[1, 2, 3, 4, 5].map((n) => onChange ? (
+        <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n} yıldız`} onClick={() => onChange(n)}
+          className={cx("leading-none transition-transform hover:scale-110", n <= value ? "text-amber-400" : "text-stone-300")}>★</button>
+      ) : (
+        <span key={n} className={n <= Math.round(value) ? "text-amber-400" : "text-stone-300"}>★</span>
+      ))}
+    </div>
+  );
+}
+
+/** Basit sekme çubuğu. */
+export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: ReactNode }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-stone-200/60 p-1">
+      {tabs.map((t) => (
+        <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
+          className={cx("flex-1 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium", value === t.id ? "bg-white shadow-sm" : "text-stone-600 hover:text-stone-900")}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}

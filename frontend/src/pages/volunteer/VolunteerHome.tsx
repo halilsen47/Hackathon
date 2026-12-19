@@ -2,13 +2,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { offerApi, volunteerApi } from "../../api/endpoints";
+import { PendingRatingsCard } from "../../components/LiveNotices";
+import { VolunteerAgenda } from "./VolunteerAgenda";
 import { ApiError, errorMessage, parseUtc } from "../../api/http";
 import type { IncomingOffer, PresenceStatus, VolunteerProfile } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { Alert, Badge, Button, Card, PageHeader, Spinner } from "../../components/ui";
 import { cx } from "../../lib/cx";
-import { getActiveSession, setActiveSession } from "../../lib/activeSession";
-import { difficultyLabel, levelLabel, presenceLabel } from "../../lib/format";
+import { levelLabel, presenceLabel } from "../../lib/format";
 import { useHubEvent } from "../../realtime/RealtimeContext";
 
 
@@ -66,7 +67,6 @@ function ApprovedPanel({ profile, onProfile }: { profile: VolunteerProfile; onPr
   const [offer, setOffer] = useState<IncomingOffer | null>(null);
   const [notice, setNotice] = useState<{ tone: "amber" | "rose" | "sky"; text: string } | null>(null);
   const [toggling, setToggling] = useState(false);
-  const activeQuestion = presence === "Busy" ? getActiveSession() : null;
 
   const resync = useCallback(async () => {
     try {
@@ -134,11 +134,8 @@ function ApprovedPanel({ profile, onProfile }: { profile: VolunteerProfile; onPr
           <p className="mt-4 text-sm text-stone-500">
             {presence === "Available" && "Çağrı bekleniyor. Bir öğrenci soru sorduğunda 30 saniye içinde yanıt vermeniz gerekir."}
             {presence === "Offline" && "Çevrimdışısınız; çağrı almıyorsunuz."}
-            {presence === "Busy" && "Bir çağrıda ya da oturumdasınız."}
+            {presence === "Busy" && "Oturumdasınız; bu sırada anlık soru çağrısı almazsınız."}
           </p>
-          {activeQuestion && (
-            <Button className="mt-4" onClick={() => navigate(`/session/${activeQuestion}`)}>Oturuma dön</Button>
-          )}
           {notice && <div className="mt-4"><Alert tone={notice.tone}>{notice.text}</Alert></div>}
         </Card>
 
@@ -156,11 +153,16 @@ function ApprovedPanel({ profile, onProfile }: { profile: VolunteerProfile; onPr
         </Card>
       </div>
 
+      <div className="mt-6 space-y-4">
+        <PendingRatingsCard />
+        <VolunteerAgenda />
+      </div>
+
       {offer && (
         <OfferDialog
           offer={offer}
           onClose={(n) => { setOffer(null); if (n) setNotice(n); }}
-          onAccepted={(questionId) => { setActiveSession(questionId); navigate(`/session/${questionId}`); }}
+          onAccepted={(sessionId) => navigate(`/session/${sessionId}`)}
         />
       )}
     </div>
@@ -180,7 +182,7 @@ function useCountdown(until: string): number {
 function OfferDialog({ offer, onClose, onAccepted }: {
   offer: IncomingOffer;
   onClose: (notice?: { tone: "amber" | "rose" | "sky"; text: string }) => void;
-  onAccepted: (questionId: string) => void;
+  onAccepted: (sessionId: string) => void;
 }) {
   const left = useCountdown(offer.expiresAt);
   const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
@@ -191,7 +193,8 @@ function OfferDialog({ offer, onClose, onAccepted }: {
     setBusy("accept");
     try {
       const q = await offerApi.accept(offer.offerId);
-      onAccepted(q.id);
+      if (q.session) onAccepted(q.session.id);
+      else onClose({ tone: "amber", text: "Oturum oluşturulamadı; sayfayı yenileyin." });
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) onClose({ tone: "amber", text: "Bu çağrı artık geçerli değil." });
       else setError(errorMessage(err));
@@ -228,7 +231,6 @@ function OfferDialog({ offer, onClose, onAccepted }: {
           <div className="mt-3 flex flex-wrap gap-1.5">
             {offer.subject && <Badge tone="brand">{offer.subject}</Badge>}
             {offer.topicName && <Badge>{offer.topicName}</Badge>}
-            {offer.difficulty != null && <Badge tone="sky">{difficultyLabel(offer.difficulty)}</Badge>}
             {offer.needsCaptions && <Badge tone="amber">Altyazı kullanıyor</Badge>}
           </div>
           <blockquote className="mt-4 max-h-48 overflow-y-auto rounded-lg bg-stone-50 p-4 text-stone-700">{offer.text}</blockquote>

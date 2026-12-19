@@ -1,11 +1,13 @@
 // Öğrenci: anlık soru sor (frontend-guide §6.3). Demonun ana akışı.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { questionApi } from "../../api/endpoints";
+import { questionApi, ratingsApi } from "../../api/endpoints";
+import { RatingDialog } from "../../components/Dialogs";
+import { PendingRatingsCard } from "../../components/LiveNotices";
+import { StudentAgenda } from "./StudentAgenda";
 import { ApiError, errorMessage } from "../../api/http";
-import type { Question } from "../../api/types";
-import { Alert, Badge, Button, Card, PageHeader, Spinner, Textarea } from "../../components/ui";
-import { difficultyLabel } from "../../lib/format";
+import type { PendingRating, Question } from "../../api/types";
+import { Alert, Button, Card, PageHeader, Spinner, Textarea } from "../../components/ui";
 import { useHubEvent } from "../../realtime/RealtimeContext";
 
 const MIN = 10;
@@ -50,11 +52,15 @@ export function AskPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Soru sor" subtitle="Takıldığın soruyu yaz, sana uygun bir gönüllü eğitmen bağlansın." />
+      <PageHeader title="Soru sor" subtitle="Sorunu yaz, yapay zeka konusunu bulsun ve seni uygun gönüllüyle bağlasın." />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       {question && question.status !== "Cancelled"
         ? <QuestionStatusCard question={question} onChange={setQuestion} onReset={() => setQuestion(null)} />
         : <AskForm onAsked={setQuestion} />}
+      <div className="mt-6 space-y-4">
+        <PendingRatingsCard />
+        <StudentAgenda />
+      </div>
     </div>
   );
 }
@@ -106,11 +112,26 @@ function AskForm({ onAsked, initial = "" }: { onAsked: (q: Question) => void; in
 function TopicLine({ q }: { q: Question }) {
   if (!q.topicName && !q.subject) return null;
   return (
-    <div className="flex flex-wrap justify-center gap-2">
-      {q.subject && <Badge tone="brand">{q.subject}</Badge>}
-      {q.topicName && <Badge>{q.topicName}</Badge>}
-      {q.difficulty != null && <Badge tone="sky">{difficultyLabel(q.difficulty)}</Badge>}
-    </div>
+    <p className="text-sm text-stone-600">
+      Yapay zeka sorunu <b className="text-stone-900">{q.topicName ?? q.subject}</b> konusu olarak belirledi
+      {q.subject && q.topicName && <> ({q.subject})</>}.
+    </p>
+  );
+}
+
+/** Bitmiş oturum için puanlama penceresini açar (bekleyen puanlama varsa). */
+function RateSessionButton({ sessionId }: { sessionId: string }) {
+  const [pending, setPending] = useState<PendingRating | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    ratingsApi.pending().then((l) => setPending(l.find((p) => p.sessionId === sessionId) ?? null)).catch(() => {});
+  }, [sessionId]);
+  if (!pending) return null;
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Eğitmeni puanla</Button>
+      {open && <RatingDialog pending={pending} onDone={(rated) => { setOpen(false); if (rated) setPending(null); }} />}
+    </>
   );
 }
 
@@ -156,7 +177,7 @@ function QuestionStatusCard({ question: q, onChange, onReset }: {
             <div className="grid size-14 place-items-center rounded-full bg-emerald-100 text-2xl">✓</div>
             <h2 className="text-lg font-semibold">Eğitmen bağlandı: {q.session?.volunteerName}</h2>
             <TopicLine q={q} />
-            <Button onClick={() => navigate(`/session/${q.id}`)} className="px-6 py-3 text-base">Görüşmeye katıl</Button>
+            <Button onClick={() => q.session && navigate(`/session/${q.session.id}`)} className="px-6 py-3 text-base">Görüşmeye katıl</Button>
           </>
         );
       case "NoVolunteer":
@@ -166,7 +187,8 @@ function QuestionStatusCard({ question: q, onChange, onReset }: {
             <p className="text-sm text-stone-500">Birkaç dakika sonra tekrar deneyebilir ya da gönüllüleri inceleyebilirsin.</p>
             <div className="flex flex-wrap justify-center gap-2">
               <Button loading={busy} onClick={() => act(() => questionApi.ask(q.text))}>Tekrar dene</Button>
-              <Link to="/student/volunteers"><Button variant="secondary">Gönüllüleri incele</Button></Link>
+              <Link to="/student/lessons"><Button variant="secondary">Açık derslere bak</Button></Link>
+              <Link to="/student/volunteers"><Button variant="secondary">Birebir ders iste</Button></Link>
             </div>
           </>
         );
@@ -175,9 +197,11 @@ function QuestionStatusCard({ question: q, onChange, onReset }: {
           <>
             <div className="text-3xl">🎉</div>
             <h2 className="text-lg font-semibold">Görüşme tamamlandı</h2>
-            <p className="text-sm text-stone-500">Gönüllü eğitmenine teşekkürler! Puanlama yakında burada olacak.</p>
-            {/* TODO(backend): oturum sonu puanlama (adım 4) */}
-            <Button onClick={onReset}>Yeni soru sor</Button>
+            <p className="text-sm text-stone-500">Gönüllü eğitmenine teşekkürler!</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {q.session && <RateSessionButton sessionId={q.session.id} />}
+              <Button variant="secondary" onClick={onReset}>Yeni soru sor</Button>
+            </div>
           </>
         );
       default:
