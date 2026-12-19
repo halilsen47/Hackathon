@@ -15,9 +15,11 @@ public record RankQuestion(
 public record RankExpertise(
     ExpertiseKind Kind, EducationLevel? Level, string? Subject, string? TopicCode, string? MentorshipField);
 
+/// <param name="Bio">Gönüllünün kendini anlattığı metin (en fazla 500 karakter; boşsa null).</param>
 public record RankCandidate(
     Guid VolunteerId, string Department, string? University,
-    double RatingAverage, int RatingCount, IReadOnlyList<RankExpertise> Expertises);
+    double RatingAverage, int RatingCount, IReadOnlyList<RankExpertise> Expertises,
+    string? Bio = null);
 
 public record RankRequest(RankQuestion Question, IReadOnlyList<RankCandidate> Candidates);
 

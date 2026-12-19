@@ -4,6 +4,7 @@ using EsitEgitim.Core.Application.Lessons;
 using EsitEgitim.Core.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace EsitEgitim.Api.Controllers;
 
@@ -30,18 +31,21 @@ public class LessonsController(ILessonService lessons) : ControllerBase
 
     /// <summary>Açık ders oluşturur. Eğitmenin konunun kademe/dersinde yetkinliği olmalı; en fazla 5 yaklaşan ders.</summary>
     [Authorize(Policy = Policies.ApprovedVolunteer)]
+    [EnableRateLimiting(RateLimitPolicies.Write)]
     [HttpPost]
     public Task<LessonDto> Create(CreateLessonRequest request, CancellationToken ct) =>
         lessons.CreateAsync(User.GetUserId(), request, ct);
 
     /// <summary>Derse kayıt (kontenjan ve saat çakışması kontrol edilir). Altyazı isteyen öğrenci katılınca altyazı açılır.</summary>
     [Authorize(Roles = Roles.Student)]
+    [EnableRateLimiting(RateLimitPolicies.Write)]
     [HttpPost("{id:guid}/enroll")]
     public Task<LessonDto> Enroll(Guid id, CancellationToken ct) =>
         lessons.EnrollAsync(id, User.GetUserId(), ct);
 
     /// <summary>Kaydı siler (ders başlamadan).</summary>
     [Authorize(Roles = Roles.Student)]
+    [EnableRateLimiting(RateLimitPolicies.Write)]
     [HttpDelete("{id:guid}/enroll")]
     public Task<LessonDto> Leave(Guid id, CancellationToken ct) =>
         lessons.LeaveAsync(id, User.GetUserId(), ct);

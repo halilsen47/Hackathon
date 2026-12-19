@@ -6,6 +6,7 @@ using EsitEgitim.Core.Application.Volunteers;
 using EsitEgitim.Core.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace EsitEgitim.Api.Controllers;
 
@@ -18,6 +19,7 @@ public class StudentsController(IStudentService students) : ControllerBase
     public Task<StudentProfileDto> GetMine(CancellationToken ct) =>
         students.GetMineAsync(User.GetUserId(), ct);
 
+    [EnableRateLimiting(RateLimitPolicies.Write)]
     [HttpPut("me")]
     public Task<StudentProfileDto> UpdateMine(UpdateStudentProfileRequest request, CancellationToken ct) =>
         students.UpdateMineAsync(User.GetUserId(), request, ct);
@@ -49,6 +51,7 @@ public class VolunteersController(IVolunteerService volunteers, IQuestionService
 
     /// <summary>Profil, yetkinlikler ve müsaitlik dilimlerini günceller (listeler tamamen değiştirilir).</summary>
     [Authorize(Roles = Roles.Volunteer)]
+    [EnableRateLimiting(RateLimitPolicies.Write)]
     [HttpPut("me")]
     public Task<VolunteerProfileDto> UpdateMine(UpdateVolunteerProfileRequest request, CancellationToken ct) =>
         volunteers.UpdateMineAsync(User.GetUserId(), request, ct);
@@ -58,6 +61,7 @@ public class VolunteersController(IVolunteerService volunteers, IQuestionService
     /// Aktif çağrı/oturum varken (Busy) değiştirilemez. Yalnızca onaylı gönüllüler.
     /// </summary>
     [Authorize(Policy = Policies.ApprovedVolunteer)]
+    [EnableRateLimiting(RateLimitPolicies.Write)]
     [HttpPut("me/presence")]
     public async Task<SetPresenceRequest> SetPresence(SetPresenceRequest request, CancellationToken ct) =>
         new(await questions.SetPresenceAsync(User.GetUserId(), request.Presence, ct));

@@ -26,7 +26,7 @@ builder.Services.AddControllers()
 // Hatalar tutarlı ProblemDetails (RFC 7807) olarak döner
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
-builder.Services.AddAppRateLimiting();
+builder.Services.AddAppRateLimiting(config);
 
 // ---- JWT kimlik doğrulama ----
 var jwtKey = config["Jwt:Key"];

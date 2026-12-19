@@ -3,6 +3,7 @@ using EsitEgitim.Core.Application.Common;
 using EsitEgitim.Core.Application.Ratings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace EsitEgitim.Api.Controllers;
 
@@ -16,6 +17,7 @@ public class RatingsController(IRatingService ratings) : ControllerBase
     /// Tamamlanmış oturumu puanlar (1-5, isteğe bağlı yorum). Öğrenci eğitmeni puanlar;
     /// eğitmen öğrenciyi puanlar (birden çok katılımcıda rateeId gerekir). Bitişten sonra 7 gün içinde, bir kez.
     /// </summary>
+    [EnableRateLimiting(RateLimitPolicies.Write)]
     [HttpPost("sessions/{sessionId:guid}/ratings")]
     public Task<RatingDto> Create(Guid sessionId, CreateRatingRequest request, CancellationToken ct) =>
         ratings.CreateAsync(sessionId, User.GetUserId(), request, ct);

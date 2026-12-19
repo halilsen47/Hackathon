@@ -3,7 +3,7 @@
 Backend, yapay zeka servisini iki HTTP uç noktasıyla çağırır. Servis durumsuzdur (veritabanı tutmaz); ihtiyaç duyduğu her şey istekte gelir.
 
 - Varsayılan adres: `http://localhost:8000/` (backend: `appsettings.json` → `Ai:BaseUrl`)
-- Servis hazır olunca backend'de `Ai:Mode` değerini `"Mock"` yerine `"Http"` yapın.
+- Backend varsayılan olarak servisi çağırır (`Ai:Mode = "Http"`). `"Mock"` yapılırsa servis hiç çağrılmaz.
 - Zaman aşımı 8 sn. Servis hata verir veya yetişemezse backend kendi basit kural tabanlı analizine düşer; akış durmaz.
 - JSON alan adları camelCase, enum'lar metin: `"Ilkokul" | "Ortaokul" | "Lise"`, `"Curriculum" | "Mentorship"`.
 - Konu kodları **`shared/curriculum.json`** dosyasından gelir. Servis bu dosyayı okumalı ve yalnızca oradaki kodları döndürmelidir.
@@ -64,6 +64,7 @@ Backend kesin kuralları zaten uygulamıştır: adaylar **onaylı, şu an müsai
       "university": "ODTÜ",
       "ratingAverage": 4.6,
       "ratingCount": 12,
+      "bio": "Matematik öğretmenliği 3. sınıf öğrencisiyim. LGS'ye hazırlanan öğrencilerle kesirler ve geometri çalışıyorum.",
       "expertises": [
         { "kind": "Curriculum", "level": "Ortaokul", "subject": "Matematik", "topicCode": "O7-MAT-02", "mentorshipField": null },
         { "kind": "Mentorship", "level": null, "subject": null, "topicCode": null, "mentorshipField": "Matematik Bölümü" }
@@ -87,8 +88,12 @@ Backend kesin kuralları zaten uygulamıştır: adaylar **onaylı, şu an müsai
 | `score` | 0 – 1, büyük olan önce teklif edilir |
 | Bilinmeyen `volunteerId` | yok sayılır |
 | Listede olmayan aday | backend sona ekler (skor 0) |
+| `bio` | Gönüllünün kendini anlattığı serbest metin; boş olabilir (`null`), en fazla 500 karakter |
+| Sıra | Backend `score`'a göre kendisi de sıralar; cevaptaki sıra önemli değil |
 
 Öneri skor: konu embedding benzerliği (soru ↔ eğitmen yetkinlikleri) + puan (`ratingAverage`, az değerlendirmede nötr kabul edin).
+
+`bio` için öneri: bölümde olduğu gibi soru ile embedding benzerliği, düşük ağırlıkla (ör. 0.10); boşsa bileşen 0 olsun, aday cezalandırılmasın. **Bio'yu LLM komutuna koymayın:** metni gönüllü yazar ve içine talimat ekleyerek sıralamayı yönlendirmeye çalışabilir; embedding benzerliğinde bu risk yoktur. Embedding'i `volunteerId` + metne göre önbelleğe almak gecikmeyi düşük tutar.
 
 ---
 

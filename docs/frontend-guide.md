@@ -8,7 +8,7 @@ Bu belge frontend geliştiricisi ve onun kullandığı yapay zeka asistanı içi
 > 3. Bu belge ile Swagger çelişirse **Swagger doğrudur** (`http://localhost:5031/swagger/v1/swagger.json`).
 > 4. "Henüz yok" bölümündeki özellikleri backend hazır olmadan gerçek API'ye bağlama.
 
-Son güncelleme: backend 4. adım (kayıt/giriş, profiller, admin onayı, anlık soru kuyruğu, canlı oturum odası: altyazı + dijital tahta + konuşma hızı uyarısı, açık dersler, puanlama).
+Son güncelleme: backend 5. adım (aktif oturum endpoint'i, genel/yazma hız sınırları; kayıt/giriş, profiller, admin onayı, anlık soru kuyruğu, canlı oturum odası: altyazı + dijital tahta + konuşma hızı uyarısı, açık dersler, puanlama).
 
 ---
 
@@ -73,7 +73,7 @@ Hatalar ProblemDetails biçiminde döner:
 | 404 | Bulunamadı | |
 | 409 | Durum çakışması (ör. zaten açık soru var, çağrı artık geçerli değil) | `title`'ı göster, ekranı yenile |
 | 423 | 5 hatalı şifre → hesap 5 dk kilitli | `title`'ı göster |
-| 429 | Çok fazla istek (giriş/kayıt: IP başına dk'da 10; soru: kullanıcı başına dk'da 3) | "Biraz bekleyin" uyarısı; `Retry-After` başlığı saniye cinsinden |
+| 429 | Çok fazla istek (tüm API: kullanıcı başına dk'da 120; giriş/kayıt: IP başına dk'da 10; soru: dk'da 3; yazma işlemleri — ders açma, kayıt, puanlama, profil/durum güncelleme: dk'da 20) | "Biraz bekleyin" uyarısı; `Retry-After` başlığı saniye cinsinden |
 
 ---
 
@@ -211,6 +211,14 @@ interface PendingRating {             // puanlama hatırlatması
 }
 interface VolunteerReview { score: number; comment: string | null; raterFirstName: string; sessionType: string; createdAt: string; }
 
+// ---------- Aktif oturum (sayfa yenileme / başka cihazdan dönüş)
+interface ActiveSession {
+  sessionId: string; type: "Instant" | "Private" | "OpenLesson"; title: string;
+  meetingUrl: string | null; captionsEnabled: boolean; startsAt: string;
+  isVolunteer: boolean;                // eğitmen olarak mı katılıyor
+  questionId: string | null;           // anlık soru oturumunda: bitirmek için /api/questions/{id}/complete
+}
+
 // ---------- Canlı oturum odası (SignalR)
 interface RoomMember { userId: string; name: string; role: "Volunteer" | "Student"; canDraw: boolean; }
 interface Caption { sessionId: string; speakerId: string; speakerName: string; text: string; isFinal: boolean; at: string; }
@@ -274,6 +282,7 @@ type WhiteboardOp =
 | POST | `/api/lessons/{id}/cancel` | dersin eğitmeni | → `Lesson` (başlamadan; kayıtlılara `lessonCancelled`) |
 | POST | `/api/sessions/{sessionId}/ratings` | oturumun öğrencisi / eğitmeni | `CreateRatingRequest` → `Rating` (bitişten sonra 7 gün, kişi başı bir kez) |
 | GET | `/api/ratings/pending` | giriş yapmış | → `PendingRating[]` |
+| GET | `/api/sessions/active` | giriş yapmış | → `ActiveSession` veya **204** (canlı oturum yok). Sayfa yenilenince odaya dönmek için |
 | GET | `/api/volunteers/{id}/ratings?page=&pageSize=` | giriş yapmış | → `PagedResult<VolunteerReview>` |
 | GET | `/api/admin/volunteers?status=Pending&page=&pageSize=` | Admin | → `PagedResult<VolunteerProfile>` |
 | GET | `/api/admin/volunteers/{id}` | Admin | → `VolunteerProfile` |
@@ -345,7 +354,7 @@ await conn.invoke("LeaveSession", sessionId);                             // ekr
 - Yeniden bağlanınca (`onreconnected`) `JoinSession`'ı tekrar çağırıp tahtayı anlık görüntüden yeniden çizin.
 - **Konuşma hızı uyarısı:** eğitmenin kesin altyazılarından son 20 sn'de dakikada 150 kelimeyi aşarsa (`tooFast`) veya gönderilen `latencyMs` 3000'i aşarsa (`captionLag`) eğitmene `paceWarning` gelir (en fazla 15 sn'de bir).
 
-Bağlantı koparsa veya sayfa yenilenirse durumu REST ile toparlayın: öğrenci `GET /api/questions/current`, eğitmen `GET /api/volunteers/me/offer` ve `GET /api/volunteers/me`.
+Bağlantı koparsa veya sayfa yenilenirse durumu REST ile toparlayın: öğrenci `GET /api/questions/current`, eğitmen `GET /api/volunteers/me/offer` ve `GET /api/volunteers/me`; canlı oturum için herkes `GET /api/sessions/active` (tarayıcıda oturum Id'si saklamaya gerek yok).
 
 ---
 

@@ -82,6 +82,7 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 | POST | `/api/lessons/{id}/start` \| `complete` \| `cancel` | Dersin eğitmeni | Başlat (15 dk önceden) / bitir / iptal |
 | POST | `/api/sessions/{id}/ratings` | oturumun tarafları | Puan (1-5) + yorum, 7 gün içinde bir kez |
 | GET | `/api/ratings/pending` | giriş yapmış | Puanlanmayı bekleyen oturumlar |
+| GET | `/api/sessions/active` | giriş yapmış | Kullanıcının canlı oturumu (yoksa 204) |
 | GET | `/api/volunteers/{id}/ratings` | giriş yapmış | Gönüllünün aldığı yorumlar |
 | GET | `/api/curriculum?level=&grade=&subject=` | herkes | Müfredat konuları |
 | GET | `/api/curriculum/subjects?level=` | herkes | Ders adları |
@@ -91,7 +92,8 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 - Gönüllü kaydında en az bir yetkinlik ve bir müsaitlik dilimi zorunlu. Ders adı müfredatta o kademede bulunmalı; saatler `"HH:mm"`, aynı gün içinde çakışamaz.
 - Öğrenci sınıfı kademeyle uyumlu olmalı (İlkokul 1-4, Ortaokul 5-8, Lise 9-12).
 - Onay akışı: `Pending → Approved | Rejected`, `Approved → Suspended`, `Rejected | Suspended → Approved`. Askıya alınan gönüllü `Offline` olur ve aramalardan düşer.
-- Güvenlik: auth uçlarında IP başına dakikada 10 istek (429); 5 hatalı şifrede hesap 5 dk kilitlenir (423).
+- Hız sınırları (`appsettings.json` → `RateLimits`, dakika başına, aşılınca 429 + `Retry-After`): tüm API kullanıcı (yoksa IP) başına 120; auth uçları IP başına 10; soru gönderme 3; yazma işlemleri (ders açma, derse kayıt/çıkış, puanlama, profil ve durum güncelleme) 20. SignalR, `/health` ve Swagger genel sınırın dışında; oda metotlarının kendi saniyelik sınırları var.
+- 5 hatalı şifrede hesap 5 dk kilitlenir (423).
 - `ApprovedVolunteer` yetki politikası (`[Authorize(Policy = Policies.ApprovedVolunteer)]`) yalnızca onaylı gönüllüleri geçirir ve durumu her istekte veritabanından okur; kuyruk/çağrı uçları bunu kullanacak.
 
 ## Anlık soru akışı
@@ -108,7 +110,7 @@ POST /api/questions → Analyzing → (yapay zeka: konu+zorluk) → Matching
 
 - Öğrencinin aynı anda tek açık sorusu olabilir (409); soru gönderme kullanıcı başına dakikada 3 (429).
 - Bir eğitmene aynı anda tek çağrı düşer (Busy rezervasyonu, `RowVersion` ile yarışa karşı korumalı).
-- Ayarlar: `appsettings.json` → `Queue` (çağrı süresi, tur başına aday) ve `Ai` (`Mode: Mock | Http`). Yapay zeka sözleşmesi: [`docs/ai-contract.md`](../docs/ai-contract.md).
+- Ayarlar: `appsettings.json` → `Queue` (çağrı süresi, tur başına aday) ve `Ai` (`Mode: Http` varsayılan; servis kapalıysa, hata verirse veya 8 sn'de cevap vermezse otomatik olarak yerleşik basit analize düşer, logda uyarı görünür; `Mock` yapılırsa servis hiç çağrılmaz). Yapay zeka servisi `ai/` klasöründe, çalıştırma: `ai/README.md`. Sözleşme: [`docs/ai-contract.md`](../docs/ai-contract.md).
 - Tek sunucu varsayımı: soru kilitleri bellekte tutulur.
 
 ## SignalR (anlık bildirim)

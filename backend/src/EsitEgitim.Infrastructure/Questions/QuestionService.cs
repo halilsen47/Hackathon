@@ -432,12 +432,13 @@ public class QuestionService(
             new RankQuestion(q.Text, q.TopicCode, subject, profile.Level, profile.Grade, q.Difficulty),
             candidates.Select(c => new RankCandidate(
                 c.UserId, c.Department, c.University, c.RatingAverage, c.RatingCount,
-                c.Expertises.Select(e => new RankExpertise(e.Kind, e.Level, e.Subject, e.TopicCode, e.MentorshipField)).ToList()
+                c.Expertises.Select(e => new RankExpertise(e.Kind, e.Level, e.Subject, e.TopicCode, e.MentorshipField)).ToList(),
+                BioForAi(c.Bio)
             )).ToList()), ct);
 
         // Yapay zekanın bilmediğimiz Id döndürmesine veya bir adayı atlamasına karşı koruma
         var ids = candidates.Select(c => c.UserId).ToHashSet();
-        var ordered = ranking.Where(r => ids.Remove(r.VolunteerId)).ToList();
+        var ordered = ranking.OrderByDescending(r => r.Score).Where(r => ids.Remove(r.VolunteerId)).ToList();
         ordered.AddRange(ids.Select(id => new RankedVolunteer(id, 0)));
 
         var rank = await db.QuestionOffers.Where(o => o.QuestionRequestId == q.Id)
@@ -455,6 +456,16 @@ public class QuestionService(
     }
 
     // ---------------------------------------------------------------- Yardımcılar
+
+    /// <summary>Yapay zekaya giden bio: boşsa null, en fazla 500 karakter.</summary>
+    private static string? BioForAi(string? bio)
+    {
+        if (string.IsNullOrWhiteSpace(bio)) return null;
+        bio = bio.Trim();
+        return bio.Length <= MaxBioForAi ? bio : bio[..MaxBioForAi];
+    }
+
+    private const int MaxBioForAi = 500;
 
     private async Task ReleaseVolunteerAsync(Guid volunteerId, PresenceStatus to, CancellationToken ct)
     {

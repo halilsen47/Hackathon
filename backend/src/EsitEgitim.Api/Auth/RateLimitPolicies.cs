@@ -3,16 +3,32 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace EsitEgitim.Api.Auth;
 
+/// <summary>Dakika başına istek sınırları (appsettings.json → "RateLimits").</summary>
+public class RateLimitOptions
+{
+    public const string Section = "RateLimits";
+
+    /// <summary>Tüm API: kullanıcı (giriş yapmamışsa IP) başına.</summary>
+    public int GlobalPerMinute { get; set; } = 120;
+    /// <summary>Kayıt/giriş: IP başına (kaba kuvvet ve spam kayıt koruması).</summary>
+    public int AuthPerMinute { get; set; } = 10;
+    /// <summary>Soru gönderme: kullanıcı başına.</summary>
+    public int QuestionPerMinute { get; set; } = 3;
+    /// <summary>Yazma işlemleri (ders açma, kayıt, puanlama, profil/durum güncelleme): kullanıcı başına.</summary>
+    public int WritePerMinute { get; set; } = 20;
+}
+
 public static class RateLimitPolicies
 {
-    /// <summary>Kayıt/giriş: IP başına dakikada 10 istek (kaba kuvvet ve spam kayıt koruması).</summary>
     public const string Auth = "auth";
-
-    /// <summary>Soru gönderme: kullanıcı başına dakikada 3 istek (spam soru koruması).</summary>
     public const string Question = "question";
+    public const string Write = "write";
 
-    public static IServiceCollection AddAppRateLimiting(this IServiceCollection services) =>
-        services.AddRateLimiter(o =>
+    public static IServiceCollection AddAppRateLimiting(this IServiceCollection services, IConfiguration config)
+    {
+        var opt = config.GetSection(RateLimitOptions.Section).Get<RateLimitOptions>() ?? new RateLimitOptions();
+
+        return services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             o.OnRejected = async (ctx, ct) =>
@@ -26,22 +42,30 @@ public static class RateLimitPolicies
                 }, ct);
             };
 
-            o.AddPolicy(Auth, http => RateLimitPartition.GetFixedWindowLimiter(
-                http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 10,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0
-                }));
+            // Genel sınır: bir kullanıcının API'yi istekle boğmasını engeller.
+            // SignalR (kendi saniyelik sınırları var), sağlık kontrolü ve Swagger hariç.
+            o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+            {
+                var path = http.Request.Path;
+                if (path.StartsWithSegments("/hubs") || path.StartsWithSegments("/health") || path.StartsWithSegments("/swagger"))
+                    return RateLimitPartition.GetNoLimiter("unlimited");
+                return PerMinute("global:" + UserOrIp(http), opt.GlobalPerMinute);
+            });
 
-            o.AddPolicy(Question, http => RateLimitPartition.GetFixedWindowLimiter(
-                http.User.TryGetUserId()?.ToString() ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 3,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0
-                }));
+            o.AddPolicy(Auth, http => PerMinute(http.Connection.RemoteIpAddress?.ToString() ?? "unknown", opt.AuthPerMinute));
+            o.AddPolicy(Question, http => PerMinute(UserOrIp(http), opt.QuestionPerMinute));
+            o.AddPolicy(Write, http => PerMinute(UserOrIp(http), opt.WritePerMinute));
+        });
+    }
+
+    private static string UserOrIp(HttpContext http) =>
+        http.User.TryGetUserId()?.ToString() ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    private static RateLimitPartition<string> PerMinute(string key, int limit) =>
+        RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
         });
 }
