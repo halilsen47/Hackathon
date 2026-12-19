@@ -1,9 +1,12 @@
-"""Kariyer mentorluğu sohbeti (/mentor/chat). TASLAK: docs/ai-contract.md'de henüz yok, Halil'in onayı bekleniyor.
+"""Kariyer mentorluğu sohbeti (/mentor/chat). Sözleşme: docs/ai-contract.md 3. bölüm.
 
 Akış:
 1. Öğrencinin son mesajları + ilgi alanları ile bölüm kartlarından en yakın 4'ü bulunur (RAG, bge-m3).
 2. qwen3:8b yalnızca bu kartlara dayanarak cevap yazar ve 0-3 bölüm önerir (öneriler kart adlarıyla sınırlı).
 3. Önerilen bölümlere uyan mentorlar servis kodunda, embedding benzerliğiyle seçilir (model kimlik uyduramaz).
+
+Cevap temizliği (app/reply_filter.py): model kurala uymasa da kişi adı ve maaş/ücret rakamı içeren
+cümleler hem cevaptan hem de modele geri giden geçmişten çıkarılır.
 
 Güvenlik: gönüllülerin yazdığı hiçbir metin (bio, mentorluk alanı) LLM'e verilmez. LLM'e giden tek
 dış metin öğrencinin kendi mesajlarıdır.
@@ -19,6 +22,7 @@ from pathlib import Path
 import numpy as np
 from ollama import chat
 
+from app.reply_filter import clean_text
 from app.schemas import MentorChatRequest, MentorChatResponse, MentorInfo, SuggestedMentor
 from app.topic_index import AI_DIR, embed_cached, embed_texts
 
@@ -29,18 +33,24 @@ MSG_MAX_CHARS = 1000
 CARD_K = 4
 MENTOR_K = 3
 MENTOR_MIN_SIM = 0.45      # en yakın kart bile bu kadar uzaksa (ör. anlamsız alan) eşleştirme yok
-LLM_OPTIONS = {"temperature": 0.4, "num_ctx": 4096, "num_predict": 450}
+LLM_OPTIONS = {"temperature": 0.2, "num_ctx": 4096, "num_predict": 450}
 
-SYSTEM_PROMPT = """Sen gönüllülük temelli bir eğitim platformunda lise öğrencilerine bölüm ve kariyer seçiminde yardım eden, sıcak ve samimi bir mentorluk asistanısın.
+SYSTEM_PROMPT = """Sen gönüllülük temelli bir eğitim platformunda ortaokul ve lise öğrencilerine bölüm/kariyer seçiminde ve sınava hazırlıkta yol gösteren, sıcak ve samimi bir mentorluk asistanısın.
 
 Kurallar:
-- Türkçe, sade ve cesaretlendirici yaz. Öğrenciye "sen" diye hitap et.
-- Bölümler hakkında YALNIZCA aşağıdaki "Bölüm bilgileri" kısmındaki bilgilere dayan. Orada olmayan bir bilgiyi (taban puan, sıralama, maaş, belirli üniversiteler) uydurma; bilmiyorsan bunu söyle ve mentorla konuşmasını öner.
+- Türkçe, sade ve cesaretlendirici yaz. Öğrenciye "sen" diye hitap et. Düz metin yaz: kalın yazı (**), başlık (#) ya da madde işareti kullanma.
+- Hiçbir kişi adı yazma. Mentorları sen bilmiyorsun; uygun mentorlar cevabının altında ayrıca gösterilecek. Gerekirse yalnızca "aşağıdaki mentorlarla görüşebilirsin" de.
+- Maaş, ücret veya kazanç rakamı verme. Sorulursa "bunu bilmiyorum, alanda çalışan bir mentora sorabilirsin" de.
+- Bölümler hakkında YALNIZCA aşağıdaki "Bölüm bilgileri" kısmına dayan. Orada olmayan bilgiyi (taban puan, sıralama, maaş, belirli üniversiteler) uydurma; bilmiyorsan söyle ve bir mentorla konuşmasını öner.
 - Cevabın en fazla 5-6 kısa cümle olsun. Gerekirse öğrenciyi tanımak için sonunda tek bir soru sor.
 - Kararı öğrenci verir: "kesinlikle şunu seç" deme, seçenekleri ve neye bağlı olduğunu anlat.
-- Uygun olduğunda platformdaki gönüllü mentorlarla görüşmesini öner (mentor adları ayrıca gösterilecek, sen isim yazma).
-- Konu bölüm/kariyer seçimi dışına çıkarsa kibarca bu konuya geri dön.
-- suggestedFields: sohbete en uygun 0-3 bölüm, yalnızca verilen listeden. Sohbet henüz bir bölüme yönelmediyse boş bırak."""
+
+intent alanı:
+- "bolum_kariyer": öğrenci bölüm, meslek, üniversite tercihi ya da hangi alana yöneleceği hakkında konuşuyor.
+- "ders_calisma": sınav hazırlığı, çalışma planı, ders çalışma yöntemi soruyor (ör. YKS/LGS için plan). Kısa ve uygulanabilir öneriler ver.
+- "diger": bunların dışı. Kibarca bölüm/kariyer ve ders çalışma konularına yardımcı olabileceğini söyle.
+
+suggestedFields: YALNIZCA intent "bolum_kariyer" ise ve öğrenci bir ilgi alanı ya da bölüm belirttiyse, sohbete gerçekten uyan 0-3 bölüm (yalnızca verilen listeden). Emin değilsen boş bırak. Öğrenci mentor isteyip hiçbir alan belirtmediyse boş bırak ve hangi alanla ilgilendiğini sor."""
 
 
 class MentorEngine:
@@ -51,6 +61,8 @@ class MentorEngine:
         texts = [f"{c['name']}. {c['studies']} {c['careers']} {c['fits']}" for c in self.cards]
         self.card_vecs = embed_cached(texts)
         self.name_vecs = embed_cached(self.names)
+        self.known_terms = {n.lower() for n in self.names} | {
+            w.lower() for n in self.names for w in n.replace("-", " ").split() if len(w) > 3}
 
     # ---------- RAG
     def _retrieve(self, query: str) -> list[dict]:
@@ -118,21 +130,31 @@ class MentorEngine:
         schema = {
             "type": "object",
             "properties": {
+                "intent": {"type": "string", "enum": ["bolum_kariyer", "ders_calisma", "diger"]},
                 "reply": {"type": "string"},
                 "suggestedFields": {"type": "array", "items": {"type": "string", "enum": allowed}, "maxItems": 3},
             },
-            "required": ["reply", "suggestedFields"],
+            "required": ["intent", "reply", "suggestedFields"],
         }
-        messages = [{"role": "system", "content": system}] + [
-            {"role": m.role, "content": m.content[:MSG_MAX_CHARS]} for m in history
-        ]
+        mentor_names = [m.firstName for m in req.mentors]
+        # Geçmişteki asistan cevaplarını da temizle: yoksa model önceki uydurma adı/maaşı kopyalar.
+        messages = [{"role": "system", "content": system}]
+        for m in history:
+            content = m.content[:MSG_MAX_CHARS]
+            if m.role == "assistant":
+                content = clean_text(content, mentor_names, self.known_terms, add_notes=False)
+                if not content:
+                    continue
+            messages.append({"role": m.role, "content": content})
 
         try:
             r = chat(model=LLM_MODEL, messages=messages, format=schema, think=False,
                      keep_alive=-1, options=LLM_OPTIONS)
             out = json.loads(r.message.content)
-            reply = out["reply"].strip()
+            reply = clean_text(out["reply"], mentor_names, self.known_terms)
             fields = [f for f in dict.fromkeys(out.get("suggestedFields", [])) if f in allowed][:3]
+            if out.get("intent") != "bolum_kariyer":
+                fields = []  # ders çalışma / diğer: bölüm ve mentor önerisi yok
             source = "llm"
         except Exception as e:  # LLM yoksa sohbet tamamen ölmesin
             print(f"Mentor LLM hatası, yedek cevap: {e!r}")
