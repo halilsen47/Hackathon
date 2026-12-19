@@ -95,3 +95,14 @@ polluted = [
 r = turn(polluted)
 assert_clean(r, "kirli geçmiş")
 print("✓ kirli geçmiş temizlendi, model kopyalamadı")
+
+# ---------- mentoru olmayan bölüm (Fizik): "aşağıdaki mentorlar" vaadi olmamalı, durum açıkça söylenmeli
+r = turn([{"role": "user", "content": "Fizik okumak istiyorum. Fizik için danışabileceğim bir mentor var mı?"}])
+assert_clean(r, "fizik sorusu")
+if "Fizik" in r.suggestedFields:
+    assert "Fizik alanında gönüllü mentor yok" in r.reply, "fizik mentoru yokken bu açıkça söylenmeli"
+    assert all(m.field != "Fizik" for m in r.suggestedMentors), "fizik mentoru uydurulmamalı"
+    print("✓ mentoru olmayan bölüm doğru ele alındı; yakın alan mentorları:",
+          [(m.volunteerId, m.field) for m in r.suggestedMentors])
+else:
+    print("! model Fizik bölümünü önermedi, önerilen:", r.suggestedFields)

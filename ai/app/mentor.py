@@ -16,13 +16,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 
 import numpy as np
 from ollama import chat
 
-from app.reply_filter import clean_text
+from app.reply_filter import _SENTENCE, clean_text, tr_lower
 from app.schemas import MentorChatRequest, MentorChatResponse, MentorInfo, SuggestedMentor
 from app.topic_index import AI_DIR, embed_cached, embed_texts
 
@@ -33,6 +34,10 @@ MSG_MAX_CHARS = 1000
 CARD_K = 4
 MENTOR_K = 3
 MENTOR_MIN_SIM = 0.45      # en yakın kart bile bu kadar uzaksa (ör. anlamsız alan) eşleştirme yok
+NEAR_MIN_SIM = float(os.getenv("MENTOR_NEAR_MIN_SIM", "0.6"))  # yakın bölüm sayılma eşiği
+NEAR_K = 2
+# Önerilen bölümde mentor yokken modelin "aşağıdaki mentorlarla görüş" gibi cümleleri
+_MENTOR_PROMISE = re.compile(r"(mentor\w*.*(görüş|konuş|danış|yardım|bilgi)|verebilirler|olabilirler|yardımcı olurlar)")
 LLM_OPTIONS = {"temperature": 0.2, "num_ctx": 4096, "num_predict": 450}
 
 SYSTEM_PROMPT = """Sen gönüllülük temelli bir eğitim platformunda ortaokul ve lise öğrencilerine bölüm/kariyer seçiminde ve sınava hazırlıkta yol gösteren, sıcak ve samimi bir mentorluk asistanısın.
@@ -89,24 +94,55 @@ class MentorEngine:
         best = sims.argmax(axis=1)
         return [(int(b), float(sims[i, b])) for i, b in enumerate(best)]
 
-    def _match_mentors(self, fields: list[str], mentors: list[MentorInfo]) -> list[SuggestedMentor]:
-        if not fields or not mentors:
+    def _mentor_cards(self, mentors: list[MentorInfo]) -> dict[str, set[int]]:
+        """Her mentorun alanlarını/bölümünü bölüm kartlarına atar: volunteerId -> kart indeksleri."""
+        out: dict[str, set[int]] = {}
+        for m in mentors:
+            texts = [t.strip()[:150] for t in [*m.mentorshipFields, m.department] if t and t.strip()]
+            if texts:
+                out[m.volunteerId] = {c for c, sim in self._classify(texts) if sim >= MENTOR_MIN_SIM}
+        return out
+
+    @staticmethod
+    def _rating(m: MentorInfo) -> float:
+        return (m.ratingAverage * m.ratingCount + 4.0 * 3) / (m.ratingCount + 3) / 5
+
+    def _match_mentors(self, fields: list[str], mentors: list[MentorInfo],
+                       mcards: dict[str, set[int]]) -> list[SuggestedMentor]:
+        """Önerilen bölümlerden birine doğrudan uyan mentorlar."""
+        if not fields:
             return []
         field_rank = {self.names.index(f): r for r, f in enumerate(fields)}  # ilk önerilen bölüm en önemli
         out = []
         for m in mentors:
-            texts = [t.strip()[:150] for t in [*m.mentorshipFields, m.department] if t and t.strip()]
-            if not texts:
+            ranks = [field_rank[c] for c in mcards.get(m.volunteerId, ()) if c in field_rank]
+            if not ranks:
                 continue
-            hits = [(field_rank[c], sim) for c, sim in self._classify(texts)
-                    if c in field_rank and sim >= MENTOR_MIN_SIM]
-            if not hits:
-                continue
-            r, _ = min(hits)
-            rating = (m.ratingAverage * m.ratingCount + 4.0 * 3) / (m.ratingCount + 3) / 5
-            score = 0.70 * (1.0 - 0.15 * r) + 0.20 * rating + 0.10 * (1.0 if m.isAvailable else 0.0)
+            r = min(ranks)
+            score = 0.70 * (1.0 - 0.15 * r) + 0.20 * self._rating(m) + 0.10 * (1.0 if m.isAvailable else 0.0)
             out.append(SuggestedMentor(volunteerId=m.volunteerId, field=fields[r], score=round(score, 3)))
         return sorted(out, key=lambda s: s.score, reverse=True)[:MENTOR_K]
+
+    def _nearby_mentors(self, fields: list[str], mentors: list[MentorInfo],
+                        mcards: dict[str, set[int]]) -> list[SuggestedMentor]:
+        """Önerilen bölümde mentor yoksa yakın bölümlerdeki mentorlar (ör. Fizik -> Matematik Müh.).
+
+        Kartta 'field' mentorun kendi bölümüdür; öğrenci farkı görür. Skor doğrudan eşleşmeden düşüktür.
+        """
+        if not fields:
+            return []
+        fidx = [self.names.index(f) for f in fields]
+        # bölümler arası yakınlık: ad + içerik benzerliği
+        near = 0.5 * (self.name_vecs @ self.name_vecs[fidx].T) + 0.5 * (self.card_vecs @ self.card_vecs[fidx].T)
+        out = []
+        for m in mentors:
+            best = max(((float(near[c].max()), c) for c in mcards.get(m.volunteerId, ())), default=None)
+            if not best or best[0] < NEAR_MIN_SIM:
+                continue
+            sim, c = best
+            score = 0.50 * sim + 0.20 * self._rating(m) + 0.10 * (1.0 if m.isAvailable else 0.0)
+            out.append(SuggestedMentor(volunteerId=m.volunteerId, field=self.names[c], score=round(score, 3)))
+        return sorted(out, key=lambda s: s.score, reverse=True)[:NEAR_K]
 
     # ---------- ana akış
     def chat(self, req: MentorChatRequest) -> MentorChatResponse:
@@ -125,7 +161,14 @@ class MentorEngine:
             profile.append(req.student.level)
         if interests:
             profile.append(f"ilgi alanları: {interests}")
+        mcards = self._mentor_cards(req.mentors)
+        mentor_fields = sorted({self.names[c] for cs in mcards.values() for c in cs})
+        mentor_line = ("Platformda gönüllü mentoru olan bölümler: " + ", ".join(mentor_fields) + ". "
+                       if mentor_fields else "Şu an platformda hiç gönüllü mentor yok. ")
+        mentor_line += ("Öğrencinin ilgilendiği bölüm bu listede yoksa o bölümde mentor olmadığını açıkça söyle; "
+                        "\"aşağıdaki mentorlar\" deme.")
         system = (SYSTEM_PROMPT
+                  + "\n\n" + mentor_line
                   + "\n\nÖğrenci: " + (", ".join(profile) or "bilgi yok")
                   + "\n\nBölüm bilgileri:\n" + "\n\n".join(self._card_text(c) for c in cards))
         schema = {
@@ -164,6 +207,16 @@ class MentorEngine:
                      + ", ".join(fields) + ". Aşağıdaki mentorlarla görüşerek ilk elden bilgi alabilirsin.")
             source = "fallback"
 
-        mentors = self._match_mentors(fields, req.mentors)
+        mentors = self._match_mentors(fields, req.mentors, mcards)
+        if fields and not mentors and source == "llm":
+            # Önerilen bölümde mentor yok: "mentorlarla görüş" vaadini sil, durumu açıkça söyle,
+            # varsa yakın bölümlerdeki mentorları göster.
+            mentors = self._nearby_mentors(fields, req.mentors, mcards)
+            kept = [x.strip() for x in _SENTENCE.findall(reply)
+                    if x.strip() and not _MENTOR_PROMISE.search(tr_lower(x))]
+            note = f"Şu an platformda {fields[0]} alanında gönüllü mentor yok."
+            note += (" Yakın alanlardaki aşağıdaki mentorlarla konuşabilirsin." if mentors
+                     else " Başka bölümler hakkında soru sorabilir ya da daha sonra tekrar bakabilirsin.")
+            reply = " ".join(kept + [note])
         return MentorChatResponse(reply=reply, suggestedFields=fields, suggestedMentors=mentors,
                                   source=source, latencyMs=int((time.time() - t0) * 1000))
