@@ -1,3 +1,4 @@
+using EsitEgitim.Core.Application.Lessons;
 using EsitEgitim.Core.Application.Questions;
 using EsitEgitim.Core.Domain.Enums;
 
@@ -20,4 +21,13 @@ public interface INotifier
 
     /// <summary>Eğitmenin müsaitlik durumu sistem tarafından değişti. Olay: "presenceChanged".</summary>
     Task PresenceChangedAsync(Guid volunteerId, PresenceStatus presence);
+
+    /// <summary>Açık ders başladı (kayıtlı öğrencilere). Olay: "lessonStarted".</summary>
+    Task LessonStartedAsync(IReadOnlyCollection<Guid> studentIds, LessonEventDto lesson);
+
+    /// <summary>Açık ders iptal edildi (kayıtlı öğrencilere). Olay: "lessonCancelled".</summary>
+    Task LessonCancelledAsync(IReadOnlyCollection<Guid> studentIds, LessonEventDto lesson);
+
+    /// <summary>Canlı oturum bitti: odadaki herkese "sessionEnded"; oda (tahta, altyazı) kapanır.</summary>
+    Task SessionEndedAsync(Guid sessionId);
 }

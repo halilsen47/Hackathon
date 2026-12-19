@@ -164,7 +164,7 @@ public class QuestionService(
 
     public async Task<QuestionDto> CompleteAsync(Guid questionId, Guid userId, CancellationToken ct)
     {
-        Guid studentId, volunteerId;
+        Guid studentId, volunteerId, sessionId;
         using (await locks.AcquireAsync(questionId, ct))
         {
             db.ChangeTracker.Clear();
@@ -185,9 +185,10 @@ public class QuestionService(
 
             await ReleaseVolunteerAsync(q.Session.VolunteerId, PresenceStatus.Available, ct);
             await db.SaveChangesAsync(ct);
-            (studentId, volunteerId) = (q.StudentId, q.Session.VolunteerId);
+            (studentId, volunteerId, sessionId) = (q.StudentId, q.Session.VolunteerId, q.Session.Id);
         }
 
+        await notifier.SessionEndedAsync(sessionId);
         var dto = await LoadDtoAsync(questionId, ct);
         await notifier.QuestionUpdatedAsync(studentId, dto);
         await notifier.QuestionUpdatedAsync(volunteerId, dto);

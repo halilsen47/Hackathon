@@ -8,7 +8,7 @@ Bu belge frontend geliştiricisi ve onun kullandığı yapay zeka asistanı içi
 > 3. Bu belge ile Swagger çelişirse **Swagger doğrudur** (`http://localhost:5031/swagger/v1/swagger.json`).
 > 4. "Henüz yok" bölümündeki özellikleri backend hazır olmadan gerçek API'ye bağlama.
 
-Son güncelleme: backend 3. adım (kayıt/giriş, profiller, admin onayı, anlık soru kuyruğu, SignalR).
+Son güncelleme: backend 4. adım (kayıt/giriş, profiller, admin onayı, anlık soru kuyruğu, canlı oturum odası: altyazı + dijital tahta + konuşma hızı uyarısı, açık dersler, puanlama).
 
 ---
 
@@ -23,7 +23,7 @@ Okula erişimde zorlanan ilkokul, ortaokul ve lise öğrencilerini gönüllü e�
 | **Donor** (bağışçı) | Şimdilik sadece kayıt/giriş (bağış ekranları sonra). |
 | **Admin** | Gönüllü başvurularını onaylar, reddeder, askıya alır. |
 
-Oturumlar **görüntülü görüşme + dijital tahta** (hoca formül yazıp anlatabilir) olarak planlanıyor. Şu an backend yalnızca Jitsi görüntülü görüşme linki üretiyor; tahta ve canlı altyazı sonraki adımda gelecek.
+Oturumlar **görüntülü görüşme (Jitsi) + dijital tahta** (hoca formül yazıp anlatabilir) + **canlı altyazı** şeklindedir. Görüntü/ses Jitsi'de, tahta ve altyazı bizim SignalR odamızdan akar.
 
 ---
 
@@ -175,6 +175,66 @@ interface IncomingOffer {              // eğitmenin ekranına düşen çağrı
   studentFirstName: string; needsCaptions: boolean;
   expiresAt: string;                   // bu ana kadar yanıt verilmezse çağrı düşer (30 sn)
 }
+
+// ---------- Açık dersler
+interface Lesson {
+  id: string; title: string; description: string | null;
+  topicCode: string | null; topicName: string | null; subject: string | null;
+  level: EducationLevel | null; grade: number | null;
+  volunteerId: string; volunteerName: string; volunteerRating: number;
+  startsAt: string; endsAt: string; capacity: number; enrolledCount: number;
+  status: SessionStatus;               // Scheduled → Live → Completed, veya Cancelled
+  captionsEnabled: boolean;            // altyazı isteyen bir öğrenci kayıt olunca true
+  isEnrolled: boolean;                 // isteği yapan öğrenci kayıtlı mı
+  meetingUrl: string | null;           // yalnızca ders Live iken, eğitmene ve kayıtlılara dolu
+}
+interface CreateLessonRequest {
+  title: string;                       // 5-200 karakter
+  description?: string;
+  topicCode: string;                   // eğitmenin bu kademe+derste yetkinliği olmalı
+  startsAt: string;                    // UTC, ileri tarih: new Date(...).toISOString()
+  durationMinutes: number;             // 15-180
+  capacity: number;                    // 2-100
+}
+interface LessonEvent { lessonId: string; title: string; startsAt: string; meetingUrl: string | null; }
+
+// ---------- Puanlama
+interface CreateRatingRequest {
+  score: number;                       // 1-5
+  comment?: string;                    // en fazla 1000 karakter
+  rateeId?: string;                    // öğrenci boş bırakır; eğitmen, çok katılımcılı derste öğrenciyi seçer
+}
+interface Rating { id: string; sessionId: string; raterId: string; rateeId: string; score: number; comment: string | null; createdAt: string; }
+interface PendingRating {             // puanlama hatırlatması
+  sessionId: string; sessionType: "Instant" | "Private" | "OpenLesson";
+  title: string; endedAt: string; rateeId: string; rateeName: string;
+}
+interface VolunteerReview { score: number; comment: string | null; raterFirstName: string; sessionType: string; createdAt: string; }
+
+// ---------- Canlı oturum odası (SignalR)
+interface RoomMember { userId: string; name: string; role: "Volunteer" | "Student"; canDraw: boolean; }
+interface Caption { sessionId: string; speakerId: string; speakerName: string; text: string; isFinal: boolean; at: string; }
+interface RoomSnapshot {               // JoinSession dönüşü
+  sessionId: string; title: string; role: "Volunteer" | "Student"; canDraw: boolean;
+  captionsEnabled: boolean; members: RoomMember[];
+  whiteboard: WhiteboardOp[];          // tahtanın şu anki hali (geç katılan için)
+  captions: Caption[];                 // son 50 kesin altyazı
+}
+interface PaceWarning {
+  sessionId: string;
+  reason: "tooFast" | "captionLag";    // çok hızlı konuşma / altyazı gecikmesi
+  wordsPerMinute: number; limit: number; latencyMs: number | null;
+}
+// Tahta işlemleri. Backend yalnızca type/id/targetId alanlarına bakar, gerisini olduğu gibi iletir.
+// Koordinatları 0-1 arası (tahta genişliğine/yüksekliğine oranla) gönderin: farklı ekran boyutlarında aynı görünür.
+type WhiteboardOp =
+  | { type: "stroke"; id: string; points: number[]; color: string; width: number }   // points: [x1,y1,x2,y2,...]
+  | { type: "shape"; id: string; kind: "line" | "arrow" | "rect" | "ellipse"; x1: number; y1: number; x2: number; y2: number; color: string; width: number }
+  | { type: "text"; id: string; x: number; y: number; text: string; color: string; size: number }
+  | { type: "formula"; id: string; x: number; y: number; latex: string; color: string; size: number } // KaTeX ile çizin
+  | { type: "erase"; targetId: string }   // tek öğeyi sil (geri al için de kullanılır)
+  | { type: "clear" };                    // tahtayı temizle
+// Aynı id ile tekrar gönderilen stroke/shape/text/formula öncekini günceller (ör. formül düzenleme).
 ```
 
 ---
@@ -203,6 +263,18 @@ interface IncomingOffer {              // eğitmenin ekranına düşen çağrı
 | POST | `/api/questions/{id}/complete` | öğrenci veya eğitmen | → `Question` |
 | POST | `/api/offers/{offerId}/accept` | onaylı Volunteer | → `Question` (oturum dolu) |
 | POST | `/api/offers/{offerId}/reject` | onaylı Volunteer | → **204** |
+| GET | `/api/lessons?level=&subject=&topicCode=&onlyAvailable=&page=&pageSize=` | giriş yapmış | → `PagedResult<Lesson>` (yaklaşan + canlı, saate göre) |
+| GET | `/api/lessons/mine` | Student / Volunteer | → `Lesson[]` (öğrenci: kayıtlı olduğu; eğitmen: açtığı; son 7 gün + yaklaşan) |
+| GET | `/api/lessons/{id}` | giriş yapmış | → `Lesson` |
+| POST | `/api/lessons` | onaylı Volunteer | `CreateLessonRequest` → `Lesson` |
+| POST | `/api/lessons/{id}/enroll` | Student | → `Lesson` (kontenjan dolu / saat çakışması → 409) |
+| DELETE | `/api/lessons/{id}/enroll` | Student | → `Lesson` (yalnızca ders başlamadan) |
+| POST | `/api/lessons/{id}/start` | dersin eğitmeni | → `Lesson` (en erken 15 dk önce; kayıtlılara `lessonStarted`) |
+| POST | `/api/lessons/{id}/complete` | dersin eğitmeni | → `Lesson` (oda kapanır: `sessionEnded`) |
+| POST | `/api/lessons/{id}/cancel` | dersin eğitmeni | → `Lesson` (başlamadan; kayıtlılara `lessonCancelled`) |
+| POST | `/api/sessions/{sessionId}/ratings` | oturumun öğrencisi / eğitmeni | `CreateRatingRequest` → `Rating` (bitişten sonra 7 gün, kişi başı bir kez) |
+| GET | `/api/ratings/pending` | giriş yapmış | → `PendingRating[]` |
+| GET | `/api/volunteers/{id}/ratings?page=&pageSize=` | giriş yapmış | → `PagedResult<VolunteerReview>` |
 | GET | `/api/admin/volunteers?status=Pending&page=&pageSize=` | Admin | → `PagedResult<VolunteerProfile>` |
 | GET | `/api/admin/volunteers/{id}` | Admin | → `VolunteerProfile` |
 | POST | `/api/admin/volunteers/{id}/approve` \| `reject` \| `suspend` | Admin | `{ note?: string }` (gövde isteğe bağlı) → `VolunteerProfile` |
@@ -226,6 +298,8 @@ conn.on("questionOffered", (offer: IncomingOffer) => { /* eğitmen: gelen çağr
 conn.on("offerWithdrawn", (e: { offerId: string; reason: "timeout" | "cancelled" }) => { /* pencereyi kapat */ });
 conn.on("questionUpdated", (q: Question) => { /* öğrenci: durum ekranını güncelle */ });
 conn.on("presenceChanged", (e: { presence: PresenceStatus }) => { /* eğitmen: durum göstergesi */ });
+conn.on("lessonStarted", (e: LessonEvent) => { /* öğrenci: "Ders başladı, katıl" bildirimi */ });
+conn.on("lessonCancelled", (e: LessonEvent) => { /* öğrenci: "Ders iptal edildi" */ });
 
 await conn.start();   // girişten hemen sonra başlatın, çıkışta conn.stop()
 ```
@@ -236,6 +310,40 @@ await conn.start();   // girişten hemen sonra başlatın, çıkışta conn.stop
 | `offerWithdrawn` | eğitmen | Çağrı süresi doldu (`timeout`) veya öğrenci iptal etti (`cancelled`) |
 | `questionUpdated` | öğrenci (bitişte eğitmen de) | Sorunun durumu değişti |
 | `presenceChanged` | eğitmen | Sistem eğitmeni Busy / Available / Offline yaptı |
+| `lessonStarted` | dersin kayıtlı öğrencileri | Eğitmen açık dersi başlattı (`meetingUrl` dolu) |
+| `lessonCancelled` | dersin kayıtlı öğrencileri | Eğitmen dersi iptal etti |
+
+### Canlı oturum odası (aynı bağlantı)
+
+Görüşme ekranı açılınca odaya katılın. Oda anlık soru oturumu (`question.session.id`) ve canlı açık ders (`lesson.id`) için aynıdır; yalnızca oturumun eğitmeni ve katılımcı öğrencileri, oturum **Live** iken girebilir.
+
+```ts
+const room: RoomSnapshot = await conn.invoke("JoinSession", sessionId);   // tahtayı ve son altyazıları çiz
+
+conn.on("roomMembers", (e: { sessionId: string; members: RoomMember[] }) => { /* kimler odada */ });
+conn.on("captionReceived", (c: Caption) => { /* isFinal=false: ara sonuç (son satırı güncelle), true: kesinleşti */ });
+conn.on("whiteboardOp", (e: { sessionId: string; by: string; op: WhiteboardOp }) => { /* tahtaya uygula */ });
+conn.on("drawPermissionChanged", (e: { sessionId: string; studentId: string; canDraw: boolean }) => {});
+conn.on("paceWarning", (w: PaceWarning) => { /* yalnızca eğitmene: "Biraz yavaşlayın" uyarısı */ });
+conn.on("sessionEnded", (e: { sessionId: string }) => { /* odayı kapat, puanlama ekranına geç */ });
+
+await conn.invoke("SendCaption", sessionId, text, isFinal, latencyMs /* veya null */);
+await conn.invoke("DrawWhiteboard", sessionId, op);                       // gönderen kendi tahtasına kendisi çizer
+await conn.invoke("SetDrawPermission", sessionId, studentId, true);       // yalnızca eğitmen
+await conn.invoke("LeaveSession", sessionId);                             // ekrandan çıkarken
+```
+
+| Metot | Kim | Kural |
+|---|---|---|
+| `JoinSession(sessionId)` | eğitmen + katılımcı öğrenciler | Oturum Live değilse veya üye değilseniz hata |
+| `SendCaption(sessionId, text, isFinal, latencyMs)` | odadaki herkes | En fazla 500 karakter, saniyede 5 |
+| `DrawWhiteboard(sessionId, op)` | eğitmen + kalem yetkisi verilen öğrenci | Tek işlem en fazla 16 KB, saniyede 30; tahtada en fazla 3000 öğe |
+| `SetDrawPermission(sessionId, studentId, canDraw)` | eğitmen | Varsayılan: yalnızca eğitmen yazar |
+
+- Hatalar `invoke` içinde istisna olarak gelir (`HubException`, Türkçe mesaj): `try { ... } catch (e) { toast(e.message) }`.
+- Gönderen, kendi gönderdiği `captionReceived` / `whiteboardOp` olaylarını **almaz**; kendi ekranına kendisi uygular.
+- Yeniden bağlanınca (`onreconnected`) `JoinSession`'ı tekrar çağırıp tahtayı anlık görüntüden yeniden çizin.
+- **Konuşma hızı uyarısı:** eğitmenin kesin altyazılarından son 20 sn'de dakikada 150 kelimeyi aşarsa (`tooFast`) veya gönderilen `latencyMs` 3000'i aşarsa (`captionLag`) eğitmene `paceWarning` gelir (en fazla 15 sn'de bir).
 
 Bağlantı koparsa veya sayfa yenilenirse durumu REST ile toparlayın: öğrenci `GET /api/questions/current`, eğitmen `GET /api/volunteers/me/offer` ve `GET /api/volunteers/me`.
 
@@ -282,9 +390,26 @@ Bağlantı koparsa veya sayfa yenilenirse durumu REST ile toparlayın: öğrenci
   - 409 gelirse çağrı artık geçerli değildir (iptal/süre doldu): pencereyi kapat.
 - **Oturum ekranı:** görüntülü görüşme + [Oturumu bitir] (`POST /api/questions/{id}/complete`). `captionsEnabled` true ise "Bu öğrenci altyazı kullanıyor, tane tane konuşun" bilgisi.
 
-### 6.5 Oturum odası (görüntülü görüşme)
-- `meetingUrl` bir Jitsi odasıdır. Sayfaya gömmek için Jitsi IFrame API (`https://meet.jit.si/external_api.js`) veya basitçe yeni sekmede açın.
-- Planlanan yerleşim: solda/üstte görüntü, yanında **dijital tahta** (formül yazılabilir), altta **canlı altyazı** şeridi. Tahta ve altyazı backend'de henüz yok; yerleşimi şimdiden bu üç bölüme göre tasarlayabilirsiniz.
+### 6.5 Oturum odası (görüntü + tahta + altyazı)
+Anlık soru oturumu ve açık ders aynı ekranı kullanır.
+
+- **Yerleşim:** bir yanda görüntü (Jitsi), yanında **dijital tahta**, altta **canlı altyazı** şeridi; üstte odadakiler ve [Oturumu bitir].
+- **Görüntü:** `meetingUrl` bir Jitsi odasıdır. Jitsi IFrame API (`https://meet.jit.si/external_api.js`) ile sayfaya gömün.
+- **Tahta:** HTML canvas. Kalem, düz çizgi/ok/dikdörtgen/elips, yazı, **formül** (LaTeX girilir, KaTeX ile çizilir; isterseniz MathLive ile görsel formül editörü), silgi, temizle, renk ve kalınlık. Her öğe bir `WhiteboardOp`; kalem çizgisini kalem kalkınca tek `stroke` olarak (uzun çizgide 100 ms'de bir aynı `id` ile güncelleyerek) gönderin. Öğrencide tahta salt okunur; eğitmen üye listesinden "kalem ver" ile yetki verebilir (`SetDrawPermission`).
+- **Altyazı:** `captionsEnabled` true ise eğitmenin tarayıcısında konuşma tanıma çalıştırın: Web Speech API (`webkitSpeechRecognition`, `lang = "tr-TR"`, `continuous = true`, `interimResults = true`; Chrome/Edge). Her sonucu `SendCaption` ile gönderin; ara sonuçta `isFinal=false`. `latencyMs` için: bir cümlenin ilk ara sonucu ile kesin sonucu arasındaki süre. Öğrencide altyazı şeridi büyük ve yüksek kontrastlı olsun.
+- **Eğitmene uyarı:** `paceWarning` gelince ekranın üstünde 5 sn'lik dikkat çekici bant: `tooFast` → "Biraz yavaşlayın, altyazı geride kalıyor (dakikada {wordsPerMinute} kelime)"; `captionLag` → "Altyazı gecikiyor, cümleler arasında kısa duraklar verin".
+- **Bitiş:** `sessionEnded` gelince odayı kapatıp puanlama ekranına geçin (bkz. 6.9).
+
+### 6.8 Açık dersler
+- **Öğrenci:** "Dersler" sayfası (`GET /api/lessons`, filtre: kademe, ders, sadece boş yer olanlar). Kartta başlık, konu, eğitmen ve puanı, tarih-saat, `enrolledCount/capacity`, altyazı rozeti. [Katıl] / [Kaydımı sil]. "Derslerim" (`GET /api/lessons/mine`). Ders `Live` olunca kartta [Derse gir] (oda ekranı) ve `lessonStarted` bildirimi.
+- **Eğitmen:** "Ders aç" formu: başlık, açıklama, konu (kendi yetkinlik kademesi/dersinden `GET /api/curriculum`), tarih-saat, süre, kontenjan. "Derslerim" listesinde [Başlat] (en erken 15 dk önce), [İptal et], canlıyken [Derse gir] ve [Dersi bitir]. Ders canlıyken eğitmen `Busy` olur, anlık soru çağrısı almaz.
+
+### 6.9 Puanlama
+- Oturum bitince (`sessionEnded` veya `Completed` durumu) puanlama penceresi: 5 yıldız + isteğe bağlı yorum → `POST /api/sessions/{sessionId}/ratings`.
+  - Öğrenci eğitmeni puanlar (`rateeId` göndermez).
+  - Eğitmen anlık soru oturumunda öğrenciyi puanlar (`rateeId` gerekmez); açık derste isteğe bağlı, öğrenciyi seçer.
+- Girişte veya ana sayfada `GET /api/ratings/pending` boş değilse "Puanlamanızı bekleyen oturumlar" hatırlatması.
+- Gönüllü profil sayfasında yorumlar: `GET /api/volunteers/{id}/ratings`.
 
 ### 6.6 Öğrenci: gönüllüleri incele
 - `GET /api/volunteers` ile filtreli liste (kademe, ders, mentorluk alanı, sadece müsaitler). Kartta ad, bölüm, üniversite, puan, yetkinlik etiketleri, müsaitlik saatleri.
@@ -303,10 +428,6 @@ Bu ekranları **mock veriyle** tasarlayabilirsiniz; gerçek API'ye bağlamayın,
 
 | Özellik | Planlanan adım |
 |---|---|
-| Canlı altyazı + eğitmene "daha yavaş konuşun" uyarısı | 4 |
-| Dijital tahta (formül yazma, oturumdakilere anlık yansıma) | 4 |
-| Oturum sonu çift yönlü puanlama ve yorum | 4 |
-| Toplu açık dersler (eğitmen ders açar, öğrenciler katılır) | 4 |
 | Birebir ders talebi + karşı teklif ("19:00 olmaz, 21:00 olur") | 6 |
 | Rezervasyon (müsaitlik saatlerinden) | 6 |
 | Bağış / ihtiyaç listesi | 6 |

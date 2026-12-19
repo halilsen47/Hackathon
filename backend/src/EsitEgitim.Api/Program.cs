@@ -67,10 +67,12 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddScoped<IAuthorizationHandler, ApprovedVolunteerHandler>();
 
 // ---- SignalR: anlık bildirimler ----
-builder.Services.AddSignalR()
+builder.Services.AddSignalR(o => o.AddFilter<HubErrorFilter>())
     .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton<IUserIdProvider, SubClaimUserIdProvider>();
 builder.Services.AddSingleton<INotifier, SignalRNotifier>();
+builder.Services.Configure<LiveOptions>(config.GetSection(LiveOptions.Section));
+builder.Services.AddSingleton<LiveRoomStore>();
 
 // ---- CORS: frontend geliştirme sunucusu ----
 var allowedOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];

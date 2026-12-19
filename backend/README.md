@@ -74,6 +74,15 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 | POST | `/api/questions/{id}/cancel` | Student | Oturum başlamadan iptal |
 | POST | `/api/questions/{id}/complete` | öğrenci veya eğitmen | Oturumu bitir; eğitmen tekrar müsait |
 | POST | `/api/offers/{id}/accept` \| `reject` | Onaylı gönüllü | Çağrıyı kabul (oturum açılır) / reddet (sıradakine geçer) |
+| GET | `/api/lessons?level=&subject=&topicCode=&onlyAvailable=` | giriş yapmış | Yaklaşan/canlı açık dersler |
+| GET | `/api/lessons/mine` | Student / Volunteer | Kayıtlı olduğum / açtığım dersler |
+| GET | `/api/lessons/{id}` | giriş yapmış | Ders detayı |
+| POST | `/api/lessons` | Onaylı gönüllü | Açık ders oluştur (konu yetkinliği, en fazla 5 yaklaşan ders) |
+| POST / DELETE | `/api/lessons/{id}/enroll` | Student | Derse kayıt / kaydı sil |
+| POST | `/api/lessons/{id}/start` \| `complete` \| `cancel` | Dersin eğitmeni | Başlat (15 dk önceden) / bitir / iptal |
+| POST | `/api/sessions/{id}/ratings` | oturumun tarafları | Puan (1-5) + yorum, 7 gün içinde bir kez |
+| GET | `/api/ratings/pending` | giriş yapmış | Puanlanmayı bekleyen oturumlar |
+| GET | `/api/volunteers/{id}/ratings` | giriş yapmış | Gönüllünün aldığı yorumlar |
 | GET | `/api/curriculum?level=&grade=&subject=` | herkes | Müfredat konuları |
 | GET | `/api/curriculum/subjects?level=` | herkes | Ders adları |
 
@@ -112,6 +121,27 @@ Bağlantı: `/hubs/notifications?access_token=<JWT>` (`@microsoft/signalr` istem
 | `offerWithdrawn` | eğitmen | `{ offerId, reason: "timeout" \| "cancelled" }` |
 | `questionUpdated` | öğrenci (ve bitişte eğitmen) | `QuestionDto` (durum, deneme sayısı, oturum/video linki) |
 | `presenceChanged` | eğitmen | `{ presence }` (sistem Busy/Available/Offline yaptığında) |
+
+| `lessonStarted` / `lessonCancelled` | açık dersin kayıtlı öğrencileri | `{ lessonId, title, startsAt, meetingUrl }` |
+
+### Canlı oturum odası
+
+Aynı bağlantı üzerinden; oturum **Live** iken yalnızca eğitmen ve katılımcılar girebilir. Durum bellekte tutulur (tek sunucu) ve oturum bitince silinir.
+
+| İstemci → sunucu | Açıklama |
+|---|---|
+| `JoinSession(sessionId)` → `RoomSnapshot` | Üyeler, tahtanın hali, son 50 altyazı |
+| `SendCaption(sessionId, text, isFinal, latencyMs)` | Tarayıcıdaki konuşma tanımanın çıktısı; saniyede 5 |
+| `DrawWhiteboard(sessionId, op)` | `type`: stroke / shape / text / formula (`id` ile ekle-güncelle), erase (`targetId`), clear; saniyede 30, en fazla 16 KB |
+| `SetDrawPermission(sessionId, studentId, canDraw)` | Eğitmen öğrenciye kalem verir |
+| `LeaveSession(sessionId)` | |
+
+| Sunucu → oda | |
+|---|---|
+| `roomMembers`, `captionReceived`, `whiteboardOp`, `drawPermissionChanged`, `sessionEnded` | Odadakilere (gönderen hariç) |
+| `paceWarning` | Yalnızca eğitmene: son 20 sn'de >150 kelime/dk (`tooFast`) veya `latencyMs` > 3000 (`captionLag`); 15 sn'de en fazla bir |
+
+Eşikler: `appsettings.json` → `Live`.
 
 ```js
 const conn = new signalR.HubConnectionBuilder()
