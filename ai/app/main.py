@@ -53,5 +53,5 @@ def rank_endpoint(req: RankRequest) -> RankResponse:
 
 @app.post("/mentor/chat", response_model=MentorChatResponse)
 def mentor_chat_endpoint(req: MentorChatRequest) -> MentorChatResponse:
-    """TASLAK: docs/ai-contract.md'ye henüz eklenmedi (backend onayı bekleniyor)."""
+    """Kariyer mentorluğu sohbeti: docs/ai-contract.md 3. bölüm."""
     return state["mentor"].chat(req)
