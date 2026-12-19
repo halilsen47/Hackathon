@@ -22,6 +22,13 @@ CASES = [
     ("Haftada 3 gün 2 saat çalış. Tıp 6 yıl sürer.", [], ["3 gün 2 saat", "Tıp 6 yıl"]),
     ("İstanbul'da da İzmir'de de bölüm var.", [], ["İstanbul"]),
     ("- Her gün paragraf çöz\n- Haftada bir deneme çöz", ["- "], ["paragraf çöz", "deneme çöz"]),
+    # ekran görüntüsündeki gerçek cevaplar
+    ("Bilgisayar Mühendisliği mezunları maaşları, iş yerine ve deneyime göre değişir. Genellikle başlangıç "
+     "maaşları 4000-6000 TL arasındadır. Ancak bu rakamlar zamanla artabilir. Dilersen, bu alanda "
+     "çalışanlardan bilgi edinebilecek bir mentorümüz var: @Tuba. İstersen görüşebiliriz mi?",
+     ["4000", "@Tuba", "Tuba", "görüşebiliriz"], [SALARY_NOTE]),
+    ("Harika! @Tuba ile görüşmek için seni yönlendireyim. Lütfen bekley. Birlikte bu kararın daha kolaylaşacağını umuyorum.",
+     ["Tuba", "yönlendireyim", "bekley"], ["umuyorum", "Mentorluk görüşmesi iste"]),
 ]
 
 fail = 0

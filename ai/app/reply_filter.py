@@ -7,6 +7,7 @@ tekrar ediyor. Bu yüzden hem cevap hem de modele geri giden geçmiş temizlenir
 Çıkarılan cümleler:
 - kişi adı geçenler: istekteki mentor adları, yaygın Türkçe adlar, kalın yazılmış (**Ad**) kısa ifadeler
 - para/ücret içerenler: rakam + TL/lira/₺/maaş/ücret/kazanç
+- "@Ad" bahsetmeleri ve modelin yapamayacağı işleri vaat ettiği cümleler ("seni yönlendireyim", "lütfen bekle")
 Kalan metinden markdown işaretleri (**, #, madde) temizlenir.
 """
 
@@ -38,6 +39,8 @@ _MONEY = re.compile(
     r"|(?:\d[\d.,]*\D{0,40}(?:maaş|ücret|kazanç|kazan|gelir)\w*)",
 )
 SALARY_NOTE = ("Maaş ve kazanç konusunda kesin bilgim yok; bunu bu alanda çalışan bir mentora sorabilirsin.")
+ACTION_NOTE = ("Bir mentorla görüşmek istersen aşağıdaki kartlardan \"Mentorluk görüşmesi iste\" "
+               "düğmesini kullanabilirsin.")
 EMPTY_NOTE = "Sana yardımcı olmak isterim. Hangi bölümler ya da alanlar ilgini çekiyor?"
 
 
@@ -47,10 +50,20 @@ def tr_lower(s: str) -> str:
 
 
 def _words(sent: str) -> list[str]:
-    return [w.strip(".,!?;:()\"'*’‘") for w in sent.split()]
+    return [w.strip(".,!?;:()\"'*’‘@#") for w in sent.split()]
+
+
+_MENTION = re.compile(r"(^|\s)@\w")
+# Modelin yapamayacağı işleri vaat ettiği cümleler (görüşme ayarlama, yönlendirme, bekletme)
+_FAKE_ACTION = re.compile(
+    r"(yönlendir(eyim|iyorum|eceğim)|görüşebiliriz|görüşelim|ayarla(yayım|yacağım|dım)|bağla(yayım|yacağım|dım)|"
+    r"randevu(nu|n)? (oluştur|al)(dım|acağım|ayım)|lütfen bekle|görüşme(yi|n)? (ayarla|oluştur|başlat)(dım|acağım|ayım))"
+)
 
 
 def _has_name(sent: str, names: set[str], known_terms: set[str]) -> bool:
+    if _MENTION.search(sent):  # @Tuba gibi bahsetmeler
+        return True
     for b in _BOLD.findall(sent):  # **Ayşe** gibi kalın kısa özel ad
         t = tr_lower(b.strip())
         ws = b.split()
@@ -76,7 +89,7 @@ def clean_text(text: str, mentor_names: list[str] | None = None, known_terms: se
     """
     known = known_terms or set()
     names = TR_NAMES | {tr_lower(n) for n in (mentor_names or []) if n and len(n) > 2}
-    kept, money_removed = [], False
+    kept, money_removed, action_removed = [], False, False
     for sent in _SENTENCE.findall(text):
         if not sent.strip():
             continue
@@ -84,6 +97,9 @@ def clean_text(text: str, mentor_names: list[str] | None = None, known_terms: se
             money_removed = True
             continue
         if _has_name(sent, names, known):
+            continue
+        if _FAKE_ACTION.search(tr_lower(sent)):
+            action_removed = True
             continue
         sent = sent.strip()
         if sent[-1] not in ".!?":  # madde satırı gibi noktasız satırlar birleşince okunur kalsın
@@ -96,6 +112,8 @@ def clean_text(text: str, mentor_names: list[str] | None = None, known_terms: se
     if add_notes:
         if money_removed:
             out = f"{out} {SALARY_NOTE}".strip()
+        if action_removed:
+            out = f"{out} {ACTION_NOTE}".strip()
         if not out:
             out = EMPTY_NOTE
     return out
