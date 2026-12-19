@@ -28,7 +28,7 @@ HISTORY_TURNS = 8          # LLM'e giden son mesaj sayısı
 MSG_MAX_CHARS = 1000
 CARD_K = 4
 MENTOR_K = 3
-MENTOR_MIN_SIM = 0.55      # bölüm adı ↔ mentorluk alanı benzerliği alt sınırı
+MENTOR_MIN_SIM = 0.45      # en yakın kart bile bu kadar uzaksa (ör. anlamsız alan) eşleştirme yok
 LLM_OPTIONS = {"temperature": 0.4, "num_ctx": 4096, "num_predict": 450}
 
 SYSTEM_PROMPT = """Sen gönüllülük temelli bir eğitim platformunda lise öğrencilerine bölüm ve kariyer seçiminde yardım eden, sıcak ve samimi bir mentorluk asistanısın.
@@ -65,25 +65,35 @@ class MentorEngine:
                 f"Kimlere uygun: {c['fits']}\nBilinmesi gerekenler: {c['consider']}")
 
     # ---------- mentor eşleştirme (LLM yok)
+    def _classify(self, texts: list[str]) -> list[tuple[int, float]]:
+        """Her metni (mentorluk alanı, okuduğu bölüm) en yakın bölüm kartına atar.
+
+        Sabit benzerlik eşiği işe yaramaz: bge-m3 kısa metinlerde ilgisiz alanlara da ~0.55 verir.
+        Bu yüzden 'en yakın kart hangisi' sorusuna bakılır; ad ve kart içeriği benzerliği birlikte kullanılır.
+        """
+        vecs = embed_cached(texts)
+        sims = 0.6 * (vecs @ self.name_vecs.T) + 0.4 * (vecs @ self.card_vecs.T)
+        best = sims.argmax(axis=1)
+        return [(int(b), float(sims[i, b])) for i, b in enumerate(best)]
+
     def _match_mentors(self, fields: list[str], mentors: list[MentorInfo]) -> list[SuggestedMentor]:
         if not fields or not mentors:
             return []
-        field_vecs = np.asarray([self.name_vecs[self.names.index(f)] for f in fields])
-        best: dict[str, SuggestedMentor] = {}
+        field_rank = {self.names.index(f): r for r, f in enumerate(fields)}  # ilk önerilen bölüm en önemli
+        out = []
         for m in mentors:
-            texts = [t.strip()[:150] for t in m.mentorshipFields if t and t.strip()]
+            texts = [t.strip()[:150] for t in [*m.mentorshipFields, m.department] if t and t.strip()]
             if not texts:
                 continue
-            mv = embed_cached(texts)
-            sims = mv @ field_vecs.T                      # [mentor alanı x önerilen bölüm]
-            i, j = np.unravel_index(int(np.argmax(sims)), sims.shape)
-            sim = float(sims[i, j])
-            if sim < MENTOR_MIN_SIM:
+            hits = [(field_rank[c], sim) for c, sim in self._classify(texts)
+                    if c in field_rank and sim >= MENTOR_MIN_SIM]
+            if not hits:
                 continue
+            r, _ = min(hits)
             rating = (m.ratingAverage * m.ratingCount + 4.0 * 3) / (m.ratingCount + 3) / 5
-            score = 0.75 * sim + 0.15 * rating + 0.10 * (1.0 if m.isAvailable else 0.0)
-            best[m.volunteerId] = SuggestedMentor(volunteerId=m.volunteerId, field=fields[j], score=round(score, 3))
-        return sorted(best.values(), key=lambda s: s.score, reverse=True)[:MENTOR_K]
+            score = 0.70 * (1.0 - 0.15 * r) + 0.20 * rating + 0.10 * (1.0 if m.isAvailable else 0.0)
+            out.append(SuggestedMentor(volunteerId=m.volunteerId, field=fields[r], score=round(score, 3)))
+        return sorted(out, key=lambda s: s.score, reverse=True)[:MENTOR_K]
 
     # ---------- ana akış
     def chat(self, req: MentorChatRequest) -> MentorChatResponse:

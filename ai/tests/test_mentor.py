@@ -41,5 +41,8 @@ r2 = turn(messages)
 
 ids = {m.volunteerId for m in r1.suggestedMentors + r2.suggestedMentors}
 assert "selin" not in ids, "Tıp mentoru bilgisayar sohbetinde önerilmemeli"
+assert r1.suggestedMentors and r1.suggestedMentors[0].volunteerId == "zeynep", "ilk turda Zeynep önerilmeli"
+assert all(m.field != "Mekatronik Mühendisliği" or m.volunteerId != "zeynep" for m in r2.suggestedMentors), \
+    "Zeynep (Bilgisayar Müh.) Mekatronik mentoru gibi gösterilmemeli"
 assert ids <= {m["volunteerId"] for m in MENTORS}, "listede olmayan mentor önerilmemeli"
 print("\n✓ mentor önerileri tutarlı")
