@@ -66,6 +66,14 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 | GET | `/api/admin/volunteers?status=Pending` | Admin | Onay bekleyen başvurular |
 | GET | `/api/admin/volunteers/{id}` | Admin | Başvuru detayı |
 | POST | `/api/admin/volunteers/{id}/approve` \| `reject` \| `suspend` | Admin | Karar (isteğe bağlı gövde: `{ "note": "..." }`) |
+| PUT | `/api/volunteers/me/presence` | Onaylı gönüllü | `{ "presence": "Available" \| "Offline" }` |
+| GET | `/api/volunteers/me/offer` | Onaylı gönüllü | Yanıt bekleyen çağrı (yoksa 204) |
+| POST | `/api/questions` | Student | Soru gönder → analiz → eğitmene çağrı (`{ "text": "..." }`) |
+| GET | `/api/questions/current` | Student | Açık soru (yoksa 204) |
+| GET | `/api/questions/{id}` | sahibi / eğitmen / Admin | Soru durumu |
+| POST | `/api/questions/{id}/cancel` | Student | Oturum başlamadan iptal |
+| POST | `/api/questions/{id}/complete` | öğrenci veya eğitmen | Oturumu bitir; eğitmen tekrar müsait |
+| POST | `/api/offers/{id}/accept` \| `reject` | Onaylı gönüllü | Çağrıyı kabul (oturum açılır) / reddet (sıradakine geçer) |
 | GET | `/api/curriculum?level=&grade=&subject=` | herkes | Müfredat konuları |
 | GET | `/api/curriculum/subjects?level=` | herkes | Ders adları |
 
@@ -76,3 +84,39 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 - Onay akışı: `Pending → Approved | Rejected`, `Approved → Suspended`, `Rejected | Suspended → Approved`. Askıya alınan gönüllü `Offline` olur ve aramalardan düşer.
 - Güvenlik: auth uçlarında IP başına dakikada 10 istek (429); 5 hatalı şifrede hesap 5 dk kilitlenir (423).
 - `ApprovedVolunteer` yetki politikası (`[Authorize(Policy = Policies.ApprovedVolunteer)]`) yalnızca onaylı gönüllüleri geçirir ve durumu her istekte veritabanından okur; kuyruk/çağrı uçları bunu kullanacak.
+
+## Anlık soru akışı
+
+```
+POST /api/questions → Analyzing → (yapay zeka: konu+zorluk) → Matching
+  → aday eğitmenler: onaylı + Available + kademe/ders uyumlu → yapay zeka sıralaması
+  → 1. eğitmene çağrı (eğitmen Busy, 30 sn süre) → Offered
+       ├─ accept  → InSession (Jitsi odası, altyazı bayrağı) → complete → Completed (eğitmen Available)
+       ├─ reject  → eğitmen Available, sıradaki eğitmene çağrı
+       └─ 30 sn yanıt yok → eğitmen Offline, sıradaki eğitmene çağrı
+  → aday kalmadı → NoVolunteer
+```
+
+- Öğrencinin aynı anda tek açık sorusu olabilir (409); soru gönderme kullanıcı başına dakikada 3 (429).
+- Bir eğitmene aynı anda tek çağrı düşer (Busy rezervasyonu, `RowVersion` ile yarışa karşı korumalı).
+- Ayarlar: `appsettings.json` → `Queue` (çağrı süresi, tur başına aday) ve `Ai` (`Mode: Mock | Http`). Yapay zeka sözleşmesi: [`docs/ai-contract.md`](../docs/ai-contract.md).
+- Tek sunucu varsayımı: soru kilitleri bellekte tutulur.
+
+## SignalR (anlık bildirim)
+
+Bağlantı: `/hubs/notifications?access_token=<JWT>` (`@microsoft/signalr` istemcisi `accessTokenFactory` ile bunu otomatik yapar).
+
+| Olay | Kime | İçerik |
+|---|---|---|
+| `questionOffered` | eğitmen | `IncomingOfferDto` (offerId, soru metni, konu, sınıf, altyazı ihtiyacı, `expiresAt`) |
+| `offerWithdrawn` | eğitmen | `{ offerId, reason: "timeout" \| "cancelled" }` |
+| `questionUpdated` | öğrenci (ve bitişte eğitmen) | `QuestionDto` (durum, deneme sayısı, oturum/video linki) |
+| `presenceChanged` | eğitmen | `{ presence }` (sistem Busy/Available/Offline yaptığında) |
+
+```js
+const conn = new signalR.HubConnectionBuilder()
+  .withUrl("http://localhost:5031/hubs/notifications", { accessTokenFactory: () => token })
+  .withAutomaticReconnect().build();
+conn.on("questionOffered", offer => showIncomingCall(offer));
+await conn.start();
+```

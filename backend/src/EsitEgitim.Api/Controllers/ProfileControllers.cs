@@ -1,5 +1,6 @@
 using EsitEgitim.Api.Auth;
 using EsitEgitim.Core.Application.Common;
+using EsitEgitim.Core.Application.Questions;
 using EsitEgitim.Core.Application.Students;
 using EsitEgitim.Core.Application.Volunteers;
 using EsitEgitim.Core.Domain;
@@ -25,7 +26,7 @@ public class StudentsController(IStudentService students) : ControllerBase
 [ApiController]
 [Route("api/volunteers")]
 [Authorize]
-public class VolunteersController(IVolunteerService volunteers) : ControllerBase
+public class VolunteersController(IVolunteerService volunteers, IQuestionService questions) : ControllerBase
 {
     /// <summary>
     /// Onaylı gönüllüleri arar. Müsait olanlar önce, sonra puana göre sıralanır.
@@ -51,4 +52,19 @@ public class VolunteersController(IVolunteerService volunteers) : ControllerBase
     [HttpPut("me")]
     public Task<VolunteerProfileDto> UpdateMine(UpdateVolunteerProfileRequest request, CancellationToken ct) =>
         volunteers.UpdateMineAsync(User.GetUserId(), request, ct);
+
+    /// <summary>
+    /// Anlık soru kuyruğu için müsaitlik: "Available" veya "Offline".
+    /// Aktif çağrı/oturum varken (Busy) değiştirilemez. Yalnızca onaylı gönüllüler.
+    /// </summary>
+    [Authorize(Policy = Policies.ApprovedVolunteer)]
+    [HttpPut("me/presence")]
+    public async Task<SetPresenceRequest> SetPresence(SetPresenceRequest request, CancellationToken ct) =>
+        new(await questions.SetPresenceAsync(User.GetUserId(), request.Presence, ct));
+
+    /// <summary>Eğitmenin şu an yanıt bekleyen çağrısı (yoksa 204). Sayfa yenilenince kullanılır.</summary>
+    [Authorize(Policy = Policies.ApprovedVolunteer)]
+    [HttpGet("me/offer")]
+    public async Task<ActionResult<IncomingOfferDto>> CurrentOffer(CancellationToken ct) =>
+        await questions.GetCurrentOfferAsync(User.GetUserId(), ct) is { } o ? Ok(o) : NoContent();
 }

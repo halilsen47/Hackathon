@@ -1,0 +1,23 @@
+using EsitEgitim.Core.Application.Questions;
+using EsitEgitim.Core.Domain.Enums;
+
+namespace EsitEgitim.Core.Application.Notifications;
+
+/// <summary>
+/// Kullanıcılara anlık bildirim (API katmanında SignalR ile gerçeklenir).
+/// Bildirim hataları iş akışını bozmaz.
+/// </summary>
+public interface INotifier
+{
+    /// <summary>Eğitmene yeni çağrı düştü. SignalR olayı: "questionOffered".</summary>
+    Task QuestionOfferedAsync(Guid volunteerId, IncomingOfferDto offer);
+
+    /// <summary>Eğitmendeki çağrı geri çekildi (timeout / cancelled). Olay: "offerWithdrawn".</summary>
+    Task OfferWithdrawnAsync(Guid volunteerId, Guid offerId, string reason);
+
+    /// <summary>Sorunun durumu değişti. Olay: "questionUpdated".</summary>
+    Task QuestionUpdatedAsync(Guid userId, QuestionDto question);
+
+    /// <summary>Eğitmenin müsaitlik durumu sistem tarafından değişti. Olay: "presenceChanged".</summary>
+    Task PresenceChangedAsync(Guid volunteerId, PresenceStatus presence);
+}

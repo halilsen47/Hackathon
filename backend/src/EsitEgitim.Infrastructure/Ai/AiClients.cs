@@ -1,0 +1,136 @@
+using System.Globalization;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using EsitEgitim.Core.Application.Ai;
+using EsitEgitim.Core.Domain.Enums;
+using EsitEgitim.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace EsitEgitim.Infrastructure.Ai;
+
+public class AiOptions
+{
+    public const string Section = "Ai";
+    /// <summary>"Mock" (varsayılan) veya "Http".</summary>
+    public string Mode { get; set; } = "Mock";
+    public string BaseUrl { get; set; } = "http://localhost:8000/";
+    public int TimeoutSeconds { get; set; } = 8;
+}
+
+/// <summary>
+/// Yapay zeka servisi hazır olana kadar (ve o servis çökerse) kullanılan basit
+/// kural tabanlı analiz: soru metnindeki kelimeleri müfredattaki konu adlarıyla
+/// eşleştirir; eğitmenleri yetkinlik uyumu ve puana göre sıralar.
+/// </summary>
+public class MockAiClient(AppDbContext db) : IAiClient
+{
+    private static readonly CultureInfo Tr = new("tr-TR");
+    private static readonly char[] Separators = " \t\r\n.,;:!?()[]{}\"'/\\+-*=<>%^".ToCharArray();
+
+    public async Task<AnalyzeResult> AnalyzeAsync(AnalyzeRequest request, CancellationToken ct)
+    {
+        var words = Tokenize(request.Text);
+        var topics = await db.CurriculumTopics.AsNoTracking()
+            .Where(t => t.Level == request.Level).ToListAsync(ct);
+
+        string? bestCode = null;
+        var bestScore = 0.0;
+        foreach (var t in topics)
+        {
+            var score = 2.0 * Matches(Tokenize(t.Topic), words) + Matches(Tokenize(t.Unit), words);
+            if (score == 0) continue;
+            score += Math.Abs(t.Grade - request.Grade) switch { 0 => 0.5, 1 => 0.25, _ => 0 };
+            if (score > bestScore) (bestScore, bestCode) = (score, t.Code);
+        }
+
+        var difficulty = request.Text.Length switch { < 120 => 2, < 400 => 3, _ => 4 };
+        return bestScore >= 2
+            ? new AnalyzeResult(bestCode, difficulty, Math.Min(0.9, 0.3 + 0.15 * bestScore))
+            : new AnalyzeResult(null, difficulty, 0.2);
+    }
+
+    public Task<IReadOnlyList<RankedVolunteer>> RankAsync(RankRequest request, CancellationToken ct)
+    {
+        var q = request.Question;
+        IReadOnlyList<RankedVolunteer> ranked = request.Candidates
+            .Select(c =>
+            {
+                var match = c.Expertises
+                    .Where(e => e.Kind == ExpertiseKind.Curriculum && e.Level == q.Level)
+                    .Select(e => q.TopicCode != null && e.TopicCode == q.TopicCode ? 1.0
+                        : q.Subject != null && e.Subject == q.Subject ? 0.8
+                        : 0.4)
+                    .DefaultIfEmpty(0).Max();
+                var rating = c.RatingCount == 0 ? 0.6 : c.RatingAverage / 5.0;
+                return new RankedVolunteer(c.VolunteerId, Math.Round(0.7 * match + 0.3 * rating, 3));
+            })
+            .OrderByDescending(r => r.Score)
+            .ToList();
+        return Task.FromResult(ranked);
+    }
+
+    private static List<string> Tokenize(string text) =>
+        text.ToLower(Tr).Split(Separators, StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => w.Length >= 3).ToList();
+
+    /// <summary>Konu kelimesinin ilk 5 harfi (Türkçe ekleri tolere etmek için) metinde geçiyor mu.</summary>
+    private static int Matches(List<string> topicWords, List<string> textWords) =>
+        topicWords.Count(tw =>
+        {
+            var stem = tw.Length > 5 ? tw[..5] : tw;
+            return textWords.Any(w => w.StartsWith(stem, StringComparison.Ordinal));
+        });
+}
+
+/// <summary>
+/// Gerçek yapay zeka servisi (docs/ai-contract.md). Hata veya zaman aşımında
+/// akış durmasın diye MockAiClient'a düşer.
+/// </summary>
+public class HttpAiClient(HttpClient http, MockAiClient fallback, ILogger<HttpAiClient> logger) : IAiClient
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    public async Task<AnalyzeResult> AnalyzeAsync(AnalyzeRequest request, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await http.PostAsJsonAsync("analyze", request, Json, ct);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<AnalyzeResult>(Json, ct)
+                   ?? throw new JsonException("Boş cevap.");
+        }
+        catch (Exception ex) when (IsServiceError(ex, ct))
+        {
+            logger.LogWarning("Yapay zeka /analyze çağrısı başarısız ({Error}); yedek analiz kullanılıyor.", ex.Message);
+            return await fallback.AnalyzeAsync(request, ct);
+        }
+    }
+
+    public async Task<IReadOnlyList<RankedVolunteer>> RankAsync(RankRequest request, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await http.PostAsJsonAsync("rank", request, Json, ct);
+            response.EnsureSuccessStatusCode();
+            var body = await response.Content.ReadFromJsonAsync<RankResponse>(Json, ct)
+                       ?? throw new JsonException("Boş cevap.");
+            return body.Ranking;
+        }
+        catch (Exception ex) when (IsServiceError(ex, ct))
+        {
+            logger.LogWarning("Yapay zeka /rank çağrısı başarısız ({Error}); yedek sıralama kullanılıyor.", ex.Message);
+            return await fallback.RankAsync(request, ct);
+        }
+    }
+
+    private static bool IsServiceError(Exception ex, CancellationToken ct) =>
+        !ct.IsCancellationRequested
+        && ex is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException;
+
+    private sealed record RankResponse(List<RankedVolunteer> Ranking);
+}

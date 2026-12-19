@@ -2,11 +2,14 @@ using System.Text;
 using System.Text.Json.Serialization;
 using EsitEgitim.Api.Auth;
 using EsitEgitim.Api.ErrorHandling;
+using EsitEgitim.Api.Hubs;
+using EsitEgitim.Core.Application.Notifications;
 using EsitEgitim.Infrastructure;
 using EsitEgitim.Infrastructure.Auth;
 using EsitEgitim.Infrastructure.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
@@ -47,10 +50,27 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             NameClaimType = AppClaims.Name,
             RoleClaimType = AppClaims.Role
         };
+        // SignalR (WebSocket) token'ı sorgu dizesinden gönderir: /hubs/...?access_token=...
+        o.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = ctx =>
+            {
+                var token = ctx.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                    ctx.Token = token;
+                return Task.CompletedTask;
+            }
+        };
     });
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.ApprovedVolunteer, p => p.AddRequirements(new ApprovedVolunteerRequirement()));
 builder.Services.AddScoped<IAuthorizationHandler, ApprovedVolunteerHandler>();
+
+// ---- SignalR: anlık bildirimler ----
+builder.Services.AddSignalR()
+    .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddSingleton<IUserIdProvider, SubClaimUserIdProvider>();
+builder.Services.AddSingleton<INotifier, SignalRNotifier>();
 
 // ---- CORS: frontend geliştirme sunucusu ----
 var allowedOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -98,11 +118,12 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors();
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter(); // kimlik doğrulamadan sonra: kullanıcı bazlı limitler için
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<NotificationHub>("/hubs/notifications");
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 
 app.Run();

@@ -1,5 +1,9 @@
 using EsitEgitim.Core.Application.Admin;
+using EsitEgitim.Core.Application.Ai;
 using EsitEgitim.Core.Application.Auth;
+using EsitEgitim.Core.Application.Questions;
+using EsitEgitim.Infrastructure.Ai;
+using EsitEgitim.Infrastructure.Questions;
 using EsitEgitim.Core.Application.Students;
 using EsitEgitim.Core.Application.Volunteers;
 using EsitEgitim.Core.Domain.Entities;
@@ -44,6 +48,29 @@ public static class DependencyInjection
         services.AddScoped<IStudentService, StudentService>();
         services.AddScoped<IVolunteerService, VolunteerService>();
         services.AddScoped<IVolunteerReviewService, VolunteerReviewService>();
+
+        // Anlık soru kuyruğu
+        services.Configure<QueueOptions>(config.GetSection(QueueOptions.Section));
+        services.AddSingleton<QuestionLocks>();
+        services.AddScoped<IQuestionService, QuestionService>();
+        services.AddHostedService<OfferTimeoutWorker>();
+
+        // Yapay zeka: "Mock" (varsayılan) veya "Http" (docs/ai-contract.md)
+        var ai = config.GetSection(AiOptions.Section).Get<AiOptions>() ?? new AiOptions();
+        services.AddScoped<MockAiClient>();
+        if (ai.Mode.Equals("Http", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<HttpAiClient>(c =>
+            {
+                c.BaseAddress = new Uri(ai.BaseUrl.TrimEnd('/') + "/");
+                c.Timeout = TimeSpan.FromSeconds(ai.TimeoutSeconds);
+            });
+            services.AddScoped<IAiClient>(sp => sp.GetRequiredService<HttpAiClient>());
+        }
+        else
+        {
+            services.AddScoped<IAiClient>(sp => sp.GetRequiredService<MockAiClient>());
+        }
 
         services.Configure<SeedOptions>(config.GetSection(SeedOptions.Section));
         services.AddScoped<DbSeeder>();

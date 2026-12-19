@@ -1,0 +1,82 @@
+using System.ComponentModel.DataAnnotations;
+using EsitEgitim.Core.Domain.Enums;
+
+namespace EsitEgitim.Core.Application.Questions;
+
+public record CreateQuestionRequest(
+    [Required, StringLength(2000, MinimumLength = 10)] string Text);
+
+public record SetPresenceRequest(PresenceStatus Presence);
+
+/// <summary>Oturum (video odası) bilgisi.</summary>
+public record SessionInfoDto(
+    Guid Id,
+    string Title,
+    string? MeetingUrl,
+    Guid VolunteerId,
+    string VolunteerName,
+    Guid StudentId,
+    string StudentName,
+    bool CaptionsEnabled,
+    DateTime StartsAt,
+    SessionStatus Status);
+
+/// <summary>Anlık soru ve güncel durumu.</summary>
+public record QuestionDto(
+    Guid Id,
+    string Text,
+    QuestionStatus Status,
+    string? TopicCode,
+    string? TopicName,
+    string? Subject,
+    int? Difficulty,
+    double? AnalysisConfidence,
+    /// Şimdiye kadar kaç eğitmene teklif edildiği.
+    int AttemptCount,
+    DateTime CreatedAt,
+    DateTime? ClosedAt,
+    SessionInfoDto? Session);
+
+/// <summary>Eğitmenin ekranına düşen çağrı.</summary>
+public record IncomingOfferDto(
+    Guid OfferId,
+    Guid QuestionId,
+    string Text,
+    string? TopicCode,
+    string? TopicName,
+    string? Subject,
+    EducationLevel Level,
+    int Grade,
+    int? Difficulty,
+    string StudentFirstName,
+    bool NeedsCaptions,
+    DateTime ExpiresAt);
+
+/// <summary>
+/// Anlık soru çözümü akışı:
+/// soru → yapay zeka analizi → aday eğitmenler (kurallar) → yapay zeka sıralaması →
+/// sırayla teklif (eğitmen Busy olarak rezerve edilir) → kabul: oturum açılır /
+/// red veya zaman aşımı: sıradaki eğitmen → liste biterse NoVolunteer.
+/// </summary>
+public interface IQuestionService
+{
+    // Öğrenci
+    Task<QuestionDto> CreateAsync(Guid studentId, CreateQuestionRequest request, CancellationToken ct);
+    Task<QuestionDto?> GetCurrentForStudentAsync(Guid studentId, CancellationToken ct);
+    Task<QuestionDto> CancelAsync(Guid questionId, Guid studentId, CancellationToken ct);
+
+    // Ortak
+    Task<QuestionDto> GetAsync(Guid questionId, Guid userId, bool isAdmin, CancellationToken ct);
+    /// <summary>Oturumu bitirir; öğrenci veya eğitmen çağırabilir. Eğitmen tekrar müsait olur.</summary>
+    Task<QuestionDto> CompleteAsync(Guid questionId, Guid userId, CancellationToken ct);
+
+    // Eğitmen
+    Task<PresenceStatus> SetPresenceAsync(Guid volunteerId, PresenceStatus presence, CancellationToken ct);
+    Task<IncomingOfferDto?> GetCurrentOfferAsync(Guid volunteerId, CancellationToken ct);
+    Task<QuestionDto> AcceptOfferAsync(Guid offerId, Guid volunteerId, CancellationToken ct);
+    Task RejectOfferAsync(Guid offerId, Guid volunteerId, CancellationToken ct);
+
+    // Arka plan
+    /// <summary>Süresi dolan teklifleri kapatır ve soruyu sıradaki eğitmene aktarır.</summary>
+    Task<int> ExpireOffersAsync(CancellationToken ct);
+}
