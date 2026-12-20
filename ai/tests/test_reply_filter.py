@@ -28,7 +28,7 @@ CASES = [
      "çalışanlardan bilgi edinebilecek bir mentorümüz var: @Tuba. İstersen görüşebiliriz mi?",
      ["4000", "@Tuba", "Tuba", "görüşebiliriz"], [SALARY_NOTE]),
     ("Harika! @Tuba ile görüşmek için seni yönlendireyim. Lütfen bekley. Birlikte bu kararın daha kolaylaşacağını umuyorum.",
-     ["Tuba", "yönlendireyim", "bekley"], ["umuyorum", "Mentorluk görüşmesi iste"]),
+     ["Tuba", "yönlendireyim", "bekley"], ["umuyorum"]),
 ]
 
 fail = 0
@@ -45,3 +45,10 @@ assert has_money("Maaşlar 20.000 lira civarında") and not has_money("2 yıl st
 
 assert fail == 0, f"{fail} vaka başarısız"
 print("\n✓ cevap temizleme testleri geçti")
+
+from app.reply_filter import drop_mentor_talk  # noqa: E402
+
+t = drop_mentor_talk("Fizik evreni anlamaya yarar. Dilersen bu alanda çalışan bir mentorda görüşebilirsin. "
+                     "Fizik matematik ister. Sana bilgi verebilirler. Uzman bir mentorla konuşabilirsin.")
+assert t == "Fizik evreni anlamaya yarar. Fizik matematik ister.", t
+print("✓ modelin mentor cümleleri ayıklandı")

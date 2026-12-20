@@ -101,6 +101,7 @@ r = turn([{"role": "user", "content": "Fizik okumak istiyorum. Fizik için danı
 assert_clean(r, "fizik sorusu")
 if "Fizik" in r.suggestedFields:
     assert "Fizik alanında gönüllü mentor yok" in r.reply, "fizik mentoru yokken bu açıkça söylenmeli"
+    assert "bu alanda çalışan bir mentor" not in r.reply.lower(), "model mentor cümlesi yazmamalı"
     assert all(m.field != "Fizik" for m in r.suggestedMentors), "fizik mentoru uydurulmamalı"
     print("✓ mentoru olmayan bölüm doğru ele alındı; yakın alan mentorları:",
           [(m.volunteerId, m.field) for m in r.suggestedMentors])

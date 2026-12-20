@@ -1,11 +1,6 @@
-"""Backend ile ortak JSON sözleşmesi: docs/ai-contract.md.
-
-Alan adları camelCase, enum'lar metin. Backend'in beklediği alanlar zorunlu; ek alanlar
-(topic, alternatives, needsClarification ...) bilgi amaçlıdır, backend bunları yok sayar.
-"""
+"""Backend ile ortak JSON s?zle?mesi: docs/ai-contract.md."""
 
 from typing import Literal
-
 from pydantic import BaseModel, Field
 
 Level = Literal["Ilkokul", "Ortaokul", "Lise"]
@@ -15,10 +10,10 @@ ExpertiseKind = Literal["Curriculum", "Mentorship"]
 # ---------- /analyze
 
 class AnalyzeRequest(BaseModel):
-    text: str = Field(..., min_length=3, max_length=2000, description="Öğrencinin soru metni")
-    level: Level | None = Field(None, description="Öğrencinin kademesi")
-    grade: int | None = Field(None, ge=1, le=12, description="Öğrencinin sınıfı")
-    subject: str | None = Field(None, description="İsteğe bağlı ders süzgeci, örn. 'Matematik'")
+    text: str = Field(..., min_length=3, max_length=2000, description="??rencinin soru metni")
+    level: Level | None = Field(None, description="??rencinin kademesi")
+    grade: int | None = Field(None, ge=1, le=12, description="??rencinin s?n?f?")
+    subject: str | None = Field(None, description="?ste?e ba?l? ders s?zgeci, ?rn. 'Matematik'")
 
 
 class TopicRef(BaseModel):
@@ -37,15 +32,13 @@ class Alternative(BaseModel):
 
 
 class AnalyzeResponse(BaseModel):
-    # sözleşme alanları
-    topicCode: str | None = Field(None, description="curriculum.json kodu; emin değilse null")
+    topicCode: str | None = Field(None, description="curriculum.json kodu; emin de?ilse null")
     difficulty: int = Field(..., ge=1, le=5, description="1 kolay - 5 zor")
     confidence: float = Field(..., ge=0, le=1)
-    # ek bilgi alanları
     topic: TopicRef | None = None
     needsClarification: bool = False
     alternatives: list[Alternative] = Field(default_factory=list)
-    source: str = Field(..., description="'llm' ya da 'embedding' (LLM hata verdiyse yedek)")
+    source: str = Field(..., description="'llm' ya da 'embedding'")
     latencyMs: int = 0
 
 
@@ -74,7 +67,7 @@ class RankCandidate(BaseModel):
     university: str | None = None
     ratingAverage: float = 0
     ratingCount: int = 0
-    bio: str | None = Field(None, description="Gönüllünün kendi yazdığı tanıtım (en fazla 500 karakter kullanılır)")
+    bio: str | None = Field(None, description="G?n?ll?n?n kendi yazd??? tan?t?m (en fazla 500 karakter)")
     expertises: list[RankExpertise] = Field(default_factory=list)
 
 
@@ -86,7 +79,6 @@ class RankRequest(BaseModel):
 class RankedVolunteer(BaseModel):
     volunteerId: str
     score: float
-    # ek bilgi: skorun bileşenleri (jüriye/hata ayıklamaya açıklama için)
     breakdown: dict[str, float | None] = Field(default_factory=dict)
 
 
@@ -95,7 +87,7 @@ class RankResponse(BaseModel):
     latencyMs: int = 0
 
 
-# ---------- /mentor/chat (taslak: docs/ai-contract.md 3. bölüm önerisi)
+# ---------- /mentor/chat
 
 class MentorStudent(BaseModel):
     level: Level | None = None
@@ -136,5 +128,28 @@ class MentorChatResponse(BaseModel):
     reply: str
     suggestedFields: list[str] = Field(default_factory=list)
     suggestedMentors: list[SuggestedMentor] = Field(default_factory=list)
-    source: str = Field(..., description="'llm' ya da 'fallback'")
+    source: str = Field(..., description="'gemini', 'llm' ya da 'fallback'")
     latencyMs: int = 0
+
+
+# ---------- /solve
+
+class SolveStudent(BaseModel):
+    level: Level | None = None
+    grade: int | None = Field(None, ge=1, le=12)
+
+
+class SolveRequest(BaseModel):
+    imageBase64: str | None = Field(None, description="Foto?raf varsa base64 (jpeg/png/webp, en fazla 5 MB)")
+    mimeType: str | None = Field("image/jpeg", description="image/jpeg | image/png | image/webp")
+    text: str | None = Field(None, max_length=4000, description="??rencinin yazd??? soru ya da d?zeltti?i metin")
+    student: SolveStudent = Field(default_factory=SolveStudent)
+
+
+class SolveResponse(BaseModel):
+    recognizedText: str = ""
+    subject: str | None = None
+    answer: str = ""
+    explanation: str = ""
+    confident: bool = True
+    source: str = Field(..., description="'gemini' | 'llm' | 'fallback'")

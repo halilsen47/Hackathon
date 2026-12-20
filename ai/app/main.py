@@ -1,44 +1,48 @@
-"""Yapay zeka servisi (FastAPI).
-
-Çalıştırma (ai klasöründe, .venv aktifken):
-    uvicorn app.main:app --port 8000
-
-Dokümantasyon: http://localhost:8000/docs  (tarayıcıda kendiniz açın)
-Sözleşme: ../docs/ai-contract.md
-"""
+"""Yapay zeka servisi (FastAPI)."""
 
 from contextlib import asynccontextmanager
-
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from ollama import chat
+
+load_dotenv()
 
 from app.analyze import LLM_MODEL, analyze
 from app.mentor import MentorEngine
 from app.rank import rank
-from app.schemas import (AnalyzeRequest, AnalyzeResponse, MentorChatRequest, MentorChatResponse,
-                         RankRequest, RankResponse)
+from app.schemas import (
+    AnalyzeRequest, AnalyzeResponse,
+    MentorChatRequest, MentorChatResponse,
+    RankRequest, RankResponse,
+    SolveRequest, SolveResponse,
+)
+from app.solve import solve_question
 from app.topic_index import TopicIndex
 
+SERVICE_VERSION = "2026-12-20 gemini-solve-v1"
 state: dict = {}
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    state["index"] = TopicIndex()  # embedding'leri yükle (gerekirse üret)
-    state["index"].search("ısınma")  # bge-m3'ü belleğe al
-    state["mentor"] = MentorEngine()  # bölüm kartı embedding'leri
-    chat(model=LLM_MODEL, messages=[{"role": "user", "content": "merhaba"}],
-         think=False, keep_alive=-1, options={"num_predict": 1})  # qwen3'ü belleğe al
-    print(f"Hazır: {len(state['index'].topics)} konu, model {LLM_MODEL}")
+    state["index"] = TopicIndex()
+    state["index"].search("?s?nma")
+    state["mentor"] = MentorEngine()
+    try:
+        chat(model=LLM_MODEL, messages=[{"role": "user", "content": "merhaba"}],
+             think=False, keep_alive=-1, options={"num_predict": 1})
+    except Exception as e:
+        print(f"Uyar?: Ollama ba?lang?? ?s?nmas? atland? ({e})")
+    print(f"Haz?r ({SERVICE_VERSION}): {len(state['index'].topics)} konu, yerel yedek {LLM_MODEL}")
     yield
 
 
-app = FastAPI(title="EsitEgitim AI Service", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="EsitEgitim AI Service", version="0.2.0", lifespan=lifespan)
 
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "topics": len(state["index"].topics), "llm": LLM_MODEL}
+    return {"status": "ok", "version": SERVICE_VERSION, "topics": len(state["index"].topics), "llm": LLM_MODEL}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse)
@@ -53,5 +57,10 @@ def rank_endpoint(req: RankRequest) -> RankResponse:
 
 @app.post("/mentor/chat", response_model=MentorChatResponse)
 def mentor_chat_endpoint(req: MentorChatRequest) -> MentorChatResponse:
-    """Kariyer mentorluğu sohbeti: docs/ai-contract.md 3. bölüm."""
     return state["mentor"].chat(req)
+
+
+@app.post("/solve", response_model=SolveResponse)
+async def solve_endpoint(req: SolveRequest) -> SolveResponse:
+    result = await solve_question(req.model_dump())
+    return SolveResponse(**result)
