@@ -49,7 +49,8 @@ Sayfa haritası `docs/frontend-guide.md` §6 ile aynı.
 | `/student/lessons` | Student | Açık dersler, derslerim |
 | `/student/volunteers`, `/student/volunteers/:id` | Student | Gönüllüler, profil + yorumlar + [Birebir ders iste] / [Mentorluk görüşmesi iste] |
 | `/student/requests` | Student | Birebir isteklerim ve randevularım (karşı teklif) |
-| `/student/mentor` | Student | Yapay zeka kariyer mentoru |
+| `/student/solve` | Student | Fotoğrafla soru çöz (yapay zeka; okunan metni düzeltip tekrar çözdürme, gönüllüye sorma) |
+| `/student/mentor` | Student | Yapay zeka kariyer mentoru (Markdown + formül cevaplar) |
 | `/student/needs` | Student | İhtiyaç ilanlarım |
 | `/student/profile` | Student | Profil |
 | `/volunteer` | Volunteer | Panel: müsaitlik, gelen çağrı, yanıt bekleyen istekler, bugünkü randevu/dersler |
@@ -86,7 +87,15 @@ Her sayfada çalışanlar (`components/LiveNotices.tsx`): SignalR bildirimleri t
 - **Altyazı:** Altyazı isteyen bir öğrenci varsa (`captionsEnabled`) eğitmenin tarayıcısı konuşmayı Web Speech API ile metne çevirir (`lib/useSpeechCaptions.ts`, `tr-TR`, yalnızca Chrome/Edge) ve `SendCaption` ile odaya yollar. Ara sonuçlar 300 ms'de bir gönderilir. Öğrencide büyük, yüksek kontrastlı şerit gösterilir, ara sonuç sarı renktedir.
 - **Konuşma hızı uyarısı:** `paceWarning` gelince eğitmenin ekranının üstünde 5 sn'lik sarı bant çıkar.
 
+## Yapay zeka cevapları
+
+- `components/Markdown.tsx`: react-markdown + remark-gfm (tablo, liste) + remark-math/rehype-katex (`$formül$`). Ham HTML işlenmez. Mentor sohbeti ve çözüm ekranı bunu kullanır.
+- `package.json` içindeki `overrides.katex`, alt paketlerin eski (güvenlik uyarılı) KaTeX yerine projedeki güncel sürümü kullanmasını sağlar.
+- Fotoğrafla çöz: fotoğraf tarayıcıda küçültülür (`lib/resizeImage.ts`, uzun kenar ≤1600 px, JPEG), `multipart/form-data` ile gönderilir.
+
 ## Bilinen eksikler (`TODO(backend)`)
+
+- `/api/solver/photo` ve `/api/solver/text` henüz yok. Geliştirmede uç 404 dönerse örnek cevap gösterilir ("Örnek cevap" uyarısıyla); uç yayına girince gerçek cevap kendiliğinden gelir (`api/endpoints.ts → solverApi`).
 
 - Bağış ekranlarından şikâyet açılamıyor: `Need`/`Pledge` içinde karşı tarafın kullanıcı Id'si yok.
 - meet.jit.si sayfaya gömülü görüşmeyi 5 dakikayla sınırlıyor; uzun demo için JaaS gibi bir alternatif gerekebilir.
