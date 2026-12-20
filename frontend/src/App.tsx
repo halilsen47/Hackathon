@@ -14,6 +14,7 @@ import { RequestsPage } from "./pages/RequestsPages";
 import { SessionRoom } from "./pages/session/SessionRoom";
 import { AskPage } from "./pages/student/AskPage";
 import { MentorPage } from "./pages/student/MentorPage";
+import { SolvePage } from "./pages/student/SolvePage";
 import { VolunteerDetailPage, VolunteersPage } from "./pages/student/VolunteersPage";
 import { VolunteerHome } from "./pages/volunteer/VolunteerHome";
 import { RealtimeProvider } from "./realtime/RealtimeContext";
@@ -35,6 +36,7 @@ export default function App() {
                 <Route element={<AppLayout />}>
                   <Route element={<RequireRole roles={["Student"]} />}>
                     <Route path="/student" element={<AskPage />} />
+                    <Route path="/student/solve" element={<SolvePage />} />
                     <Route path="/student/lessons" element={<StudentLessonsPage />} />
                     <Route path="/student/volunteers" element={<VolunteersPage />} />
                     <Route path="/student/volunteers/:id" element={<VolunteerDetailPage />} />
