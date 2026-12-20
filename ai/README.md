@@ -29,7 +29,7 @@ uvicorn app.main:app --port 8000
 | `GET /health` | Durum | | – |
 | `POST /analyze` | Sorunun konusu, zorluğu, güveni | bge-m3 ile kademedeki en yakın 5 konu → qwen3:8b JSON şemasıyla seçer (kod uyduramaz) | 2–4 sn |
 | `POST /rank` | Aday eğitmenleri sıralar | 0.60 yetkinlik uyumu + 0.12 bölüm + 0.18 puan + 0.10 bio benzerliği (LLM yok; bio LLM'e verilmez, boş bio nötr 0.5) | < 0.5 sn |
-| `POST /mentor/chat` | Kariyer mentorluğu sohbeti (sözleşme 3. bölüm) | `data/department_cards.json` içinden en yakın 4 bölüm kartı (RAG) → qwen3:8b cevap yazar, 0-3 bölüm önerir; mentorlar embedding ile seçilir. Gönüllü metinleri LLM'e verilmez. Cevaptan ve geçmişten kişi adı/maaş rakamı içeren cümleler kodda çıkarılır (`app/reply_filter.py`); bölüm dışı sorularda (ör. çalışma planı) bölüm/mentor önerilmez | 6–15 sn |
+| `POST /mentor/chat` | Kariyer mentorluğu sohbeti (sözleşme 3. bölüm) | `data/department_cards.json` içinden en yakın 4 bölüm kartı (RAG) → qwen3:8b cevap yazar, 0-3 bölüm önerir; mentorlar embedding ile seçilir. Gönüllü metinleri LLM'e verilmez. Cevaptan ve geçmişten kişi adı/maaş rakamı içeren cümleler kodda çıkarılır (`app/reply_filter.py`); bölüm dışı sorularda (ör. çalışma planı) bölüm/mentor önerilmez. Modele yalnızca mentoru olan bölümlerin adları söylenir; önerilen bölümde mentor yoksa cevap bunu açıkça söyler ve yakın bölümlerin mentorları gösterilir (`MENTOR_NEAR_MIN_SIM`, varsayılan 0.6) | 6–15 sn |
 
 Sözleşme alanlarına ek olarak bilgi amaçlı alanlar döner (`topic`, `alternatives`, `needsClarification`, `source`, `latencyMs`, `breakdown`); backend bunları yok sayar.
 
