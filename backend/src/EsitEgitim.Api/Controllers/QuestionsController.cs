@@ -1,4 +1,6 @@
+using System.ComponentModel.DataAnnotations;
 using EsitEgitim.Api.Auth;
+using EsitEgitim.Api.Common;
 using EsitEgitim.Core.Application.Questions;
 using EsitEgitim.Core.Domain;
 using Microsoft.AspNetCore.Authorization;
@@ -22,6 +24,41 @@ public class QuestionsController(IQuestionService questions) : ControllerBase
     [HttpPost]
     public Task<QuestionDto> Create(CreateQuestionRequest request, CancellationToken ct) =>
         questions.CreateAsync(User.GetUserId(), request, ct);
+
+    /// <summary>Fotoğraflı soru formu.</summary>
+    public class CreatePhotoQuestionForm
+    {
+        /// <summary>Sorunun fotoğrafı: jpeg, png veya webp; en fazla 5 MB.</summary>
+        [Required] public IFormFile Image { get; set; } = null!;
+        /// <summary>İsteğe bağlı açıklama/soru metni (en fazla 2000 karakter).</summary>
+        [StringLength(2000)] public string? Text { get; set; }
+    }
+
+    /// <summary>
+    /// Fotoğraflı soru gönderir; metin isteğe bağlıdır. Metin kısaysa konu analizi için fotoğraf
+    /// yapay zekaya okutulur (birkaç saniye sürebilir). Fotoğrafı yalnızca öğrenci, çağrı alan eğitmen
+    /// ve admin görür. Kurallar ve hız sınırı normal soruyla aynı.
+    /// </summary>
+    [Authorize(Roles = Roles.Student)]
+    [EnableRateLimiting(RateLimitPolicies.Question)]
+    [HttpPost("photo")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ImageUpload.MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ImageUpload.MaxRequestBytes)]
+    public async Task<QuestionDto> CreateWithPhoto([FromForm] CreatePhotoQuestionForm form, CancellationToken ct)
+    {
+        var (bytes, type) = await ImageUpload.ReadAsync(form.Image, ct);
+        return await questions.CreateWithImageAsync(User.GetUserId(), form.Text, bytes, type, ct);
+    }
+
+    /// <summary>Soru fotoğrafı (sahibi öğrenci, çağrı alan eğitmen veya admin). Fotoğraf yoksa 404.</summary>
+    [HttpGet("{id:guid}/image")]
+    [ResponseCache(NoStore = true)]
+    public async Task<IActionResult> Image(Guid id, CancellationToken ct)
+    {
+        var img = await questions.GetImageAsync(id, User.GetUserId(), User.IsInRole(Roles.Admin), ct);
+        return File(img.Data, img.ContentType);
+    }
 
     /// <summary>Öğrencinin açık sorusu (yoksa 204).</summary>
     [Authorize(Roles = Roles.Student)]

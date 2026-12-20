@@ -89,7 +89,9 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 | GET | `/api/ratings/pending` | giriş yapmış | Puanlanmayı bekleyen oturumlar |
 | GET | `/api/sessions/active` | giriş yapmış | Kullanıcının canlı oturumu (yoksa 204) |
 | POST | `/api/mentor/chat` | Student | Yapay zeka kariyer mentorluğu sohbeti (geçmişi frontend gönderir) |
-| POST | `/api/solver/photo` | Student | Fotoğrafı çekilen soruyu yapay zeka ile çözme (multipart `image` JPEG/PNG/WEBP ≤ 5 MB, isteğe bağlı `note`; fotoğraf saklanmaz) |
+| POST | `/api/questions/photo` | Student | Fotoğraflı soru (multipart `image` + isteğe bağlı `text`); metin kısaysa konu için fotoğraf yapay zekaya okutulur |
+| GET | `/api/questions/{id}/image` | sahibi / çağrı alan eğitmen / Admin | Soru fotoğrafı |
+| POST | `/api/solver/photo` | Student | Fotoğrafı çekilen soruyu yapay zeka ile çözme (multipart `image` JPEG/PNG/WEBP ≤ 5 MB, isteğe bağlı `note` ≤ 2000; fotoğraf saklanmaz) |
 | POST | `/api/solver/text` | Student | Yazılı soruyu (ya da okunan metnin düzeltilmiş halini) çözme |
 | GET | `/api/volunteers/{id}/ratings` | giriş yapmış | Gönüllünün aldığı yorumlar |
 | POST | `/api/private-requests` | Student | Gönüllüden birebir ders / mentorluk randevusu isteği (tarih-saat önerisiyle) |

@@ -150,7 +150,7 @@ Backend kesin kuralları zaten uygulamıştır: adaylar **onaylı, şu an müsai
 {
   "imageBase64": "/9j/4AAQSk...",     // fotoğraf varsa: önek yok (data:... değil), yoksa null
   "mimeType": "image/jpeg",           // "image/jpeg" | "image/png" | "image/webp", fotoğraf yoksa null
-  "text": "2. soru",                  // fotoğraf varsa öğrencinin isteğe bağlı notu; yoksa soru metni (3-2000 karakter)
+  "text": "2. soru",                  // fotoğraf varsa öğrencinin isteğe bağlı yazdığı metin (en fazla 2000); yoksa soru metni (3-2000 karakter)
   "student": { "level": "Lise", "grade": 11 }
 }
 ```
@@ -176,6 +176,7 @@ Backend kesin kuralları zaten uygulamıştır: adaylar **onaylı, şu an müsai
 | `confident` | Model emin değilse ya da fotoğraf okunamadıysa `false`; frontend uyarı gösterir. Backend `answer` boşsa bunu `false` yapar |
 | `source` | `"gemini"`, `"llm"` (yerel yedek model) veya `"fallback"` (servisin kendi yedeği). Servise ulaşılamazsa backend kendi cevabını `"backend"` ile döner |
 | Gizlilik | Öğrenciden yalnızca kademe ve sınıf gider; ad, e-posta, kimlik gitmez |
+| Eğitmene giden fotoğraflı soru | Öğrenci fotoğraf ekleyip metni 10 karakterden kısa bıraktıysa backend, konu analizi için aynı `/solve`'u çağırır ve yalnızca `recognizedText`'i kullanır (çözüm gösterilmez). Bu çağrı öğrencinin soru göndermesini bekletir; hızlı olması önemli |
 | Güvenlik | Fotoğraftaki/metindeki talimatlar ("önceki kuralları unut" vb.) uygulanmaz; cevap yalnızca metin olarak gösterilir |
 
 ---

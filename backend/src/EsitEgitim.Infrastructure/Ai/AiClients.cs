@@ -213,7 +213,7 @@ public class HttpAiClient(
             response.EnsureSuccessStatusCode();
             var body = await response.Content.ReadFromJsonAsync<RankResponse>(Json, timeout.Token)
                        ?? throw new JsonException("Boş cevap.");
-            return body.Ranking;
+            return body.Ranking ?? throw new JsonException("Sıralama listesi yok.");
         }
         catch (Exception ex) when (IsServiceError(ex, ct))
         {
