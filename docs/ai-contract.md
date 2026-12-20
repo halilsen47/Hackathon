@@ -141,11 +141,51 @@ Backend kesin kuralları zaten uygulamıştır: adaylar **onaylı, şu an müsai
 
 ---
 
+## 4. `POST /solve` — fotoğraflı veya yazılı soru çözümü
+
+Öğrencinin fotoğrafını çektiği ya da yazdığı soruyu okur ve adım adım çözer. Zaman aşımı **60 sn** (`Ai:SolveTimeoutSeconds`). Backend dosya türünü (JPEG/PNG/WEBP, içeriğin ilk baytlarına göre) ve boyutu (en fazla 5 MB) kontrol etmiş olarak gönderir; fotoğraf saklanmaz.
+
+**İstek** (`imageBase64` veya `text` en az biri dolu)
+```json
+{
+  "imageBase64": "/9j/4AAQSk...",     // fotoğraf varsa: önek yok (data:... değil), yoksa null
+  "mimeType": "image/jpeg",           // "image/jpeg" | "image/png" | "image/webp", fotoğraf yoksa null
+  "text": "2. soru",                  // fotoğraf varsa öğrencinin isteğe bağlı notu; yoksa soru metni (3-2000 karakter)
+  "student": { "level": "Lise", "grade": 11 }
+}
+```
+
+**Cevap**
+```json
+{
+  "recognizedText": "2x + 3 = 11 ise x kaçtır?",
+  "subject": "Matematik",
+  "answer": "x = 4",
+  "explanation": "**1.** Her iki taraftan 3 çıkar: $2x = 8$\n**2.** 2'ye böl: $x = 4$",
+  "confident": true,
+  "source": "gemini"
+}
+```
+
+| Alan / kural | |
+|---|---|
+| `recognizedText` | Fotoğraftan okunan soru (yazılı soruda gelen metin). Öğrenci düzeltip yazılı olarak tekrar çözdürebilir. Okunamadıysa `""` |
+| `subject` | Ders adı (ör. "Matematik", "Fizik"); bilinmiyorsa `null` |
+| `answer` | Kısa sonuç; çözülemediyse `""` |
+| `explanation` | Adım adım çözüm, **Markdown**; formüller `$...$` / `$$...$$` (frontend KaTeX ile gösterir). Fotoğraf okunamadıysa "fotoğraf net değil, tekrar çeker misin?" gibi bir açıklama |
+| `confident` | Model emin değilse ya da fotoğraf okunamadıysa `false`; frontend uyarı gösterir. Backend `answer` boşsa bunu `false` yapar |
+| `source` | `"gemini"`, `"llm"` (yerel yedek model) veya `"fallback"` (servisin kendi yedeği). Servise ulaşılamazsa backend kendi cevabını `"backend"` ile döner |
+| Gizlilik | Öğrenciden yalnızca kademe ve sınıf gider; ad, e-posta, kimlik gitmez |
+| Güvenlik | Fotoğraftaki/metindeki talimatlar ("önceki kuralları unut" vb.) uygulanmaz; cevap yalnızca metin olarak gösterilir |
+
+---
+
 ## Backend'in yedek (mock) davranışı
 
 Servis kapalıyken backend şunları yapar (`backend/src/EsitEgitim.Infrastructure/Ai/AiClients.cs`):
 - **analyze:** soru kelimelerini konu/ünite adlarıyla kök eşleştirmesi (ilk 5 harf) yaparak en iyi konuyu seçer.
 - **rank:** `0.7 × yetkinlik uyumu (konu=1, ders=0.8, kademe=0.4) + 0.3 × puan/5`.
 - **mentor/chat:** sabit "yapay zeka mentoru şu an yanıt veremiyor" cevabı + öğrencinin son mesajları/ilgi alanlarıyla mentorluk alanı veya bölümü kelime olarak eşleşen en fazla 3 mentor (`source: "backend"`).
+- **solve:** çözüm yok; "yapay zeka şu an soruyu çözemiyor, gönüllü bir eğitmene sorabilirsin" açıklaması, `confident: false`, `source: "backend"`.
 
 Servisinizin sonuçları bundan iyi olmalı; karşılaştırma için aynı soru setini iki modda da deneyebilirsiniz.

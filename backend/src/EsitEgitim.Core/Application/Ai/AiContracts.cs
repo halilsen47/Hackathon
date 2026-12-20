@@ -45,9 +45,23 @@ public record AiSuggestedMentor(Guid VolunteerId, string Field, double Score);
 public record AiMentorChatResult(
     string Reply, IReadOnlyList<string> SuggestedFields, IReadOnlyList<AiSuggestedMentor> SuggestedMentors, string Source);
 
+// ---------- /solve (fotoğraflı veya yazılı soru çözümü)
+
+public record AiSolveStudent(EducationLevel Level, int Grade);
+
+/// <param name="ImageBase64">Fotoğraf (base64, önek yok); yoksa Text zorunlu.</param>
+/// <param name="MimeType">"image/jpeg", "image/png" veya "image/webp".</param>
+/// <param name="Text">Öğrencinin yazdığı/düzelttiği soru metni ya da fotoğrafla birlikte notu.</param>
+public record AiSolveRequest(string? ImageBase64, string? MimeType, string? Text, AiSolveStudent Student);
+
+/// <param name="Source">"gemini", "llm", "fallback" (servisin kendi yedeği) veya "backend" (servise ulaşılamadı).</param>
+public record AiSolveResult(
+    string RecognizedText, string? Subject, string Answer, string Explanation, bool Confident, string Source);
+
 public interface IAiClient
 {
     Task<AiMentorChatResult> MentorChatAsync(AiMentorChatRequest request, CancellationToken ct);
+    Task<AiSolveResult> SolveAsync(AiSolveRequest request, CancellationToken ct);
 
     Task<AnalyzeResult> AnalyzeAsync(AnalyzeRequest request, CancellationToken ct);
     Task<IReadOnlyList<RankedVolunteer>> RankAsync(RankRequest request, CancellationToken ct);

@@ -311,6 +311,18 @@ interface MentorChatReply {
   source: "llm" | "fallback" | "backend"; // "backend": yapay zeka kapalı, basit cevap
 }
 
+// ======================= Yapay zeka soru çözümü (yalnızca Student)
+// Fotoğraf: multipart/form-data → alanlar "image" (dosya) ve isteğe bağlı "note" (en fazla 500 karakter)
+interface SolveTextRequest { text: string; }   // 3-2000 karakter
+interface SolveResult {
+  recognizedText: string;              // fotoğraftan okunan soru (düzenlenebilir göster); okunamadıysa ""
+  subject: string | null;              // ör. "Matematik"
+  answer: string;                      // kısa sonuç; çözülemediyse ""
+  explanation: string;                 // adım adım çözüm: Markdown + $formül$
+  confident: boolean;                  // false → "Yapay zeka bu çözümden emin değil" uyarısı
+  source: string;                      // "gemini" | "llm" | "fallback" | "backend" ("backend": yapay zeka kapalı)
+}
+
 // ======================= Şikâyet
 interface CreateComplaintRequest {
   reportedUserId: string;
@@ -474,7 +486,15 @@ Kurallar (backend uygular, frontend hata `title`'ını gösterir):
 ### 4.7 Yapay zeka kariyer mentoru
 | Metot | Yol | Kim | Gövde → Cevap |
 |---|---|---|---|
-| POST | `/api/mentor/chat` | Student | `MentorChatRequest` → `MentorChatReply` (dk'da 10; cevap 3-15 sn sürebilir) |
+| POST | `/api/mentor/chat` | Student | `MentorChatRequest` → `MentorChatReply` (dk'da 10; cevap 3-60 sn sürebilir, uzun cevaplar Markdown) |
+
+### 4.7.1 Yapay zeka soru çözümü
+| Metot | Yol | Kim | Gövde → Cevap |
+|---|---|---|---|
+| POST | `/api/solver/photo` | Student | `multipart/form-data`: `image` (JPEG/PNG/WEBP, en fazla 5 MB), isteğe bağlı `note` → `SolveResult` |
+| POST | `/api/solver/text` | Student | `SolveTextRequest` → `SolveResult` (yazılı soru ya da okunan metni düzeltip tekrar çözdürme) |
+
+İkisi birlikte kullanıcı başına **dakikada 5** istek; cevap 10-60 sn sürebilir. Hatalar: `400` (dosya yok/boş, desteklenmeyen tür — tür uzantıya değil içeriğe bakılarak belirlenir; metin kısa/uzun), `413` (5 MB üstü), `429`. `Content-Type` başlığını elle yazmayın, `FormData` kullanın.
 
 ### 4.8 Şikâyet
 | Metot | Yol | Kim | Gövde → Cevap |
@@ -597,6 +617,7 @@ Girişten sonra: Student → `/student`, Volunteer → `/volunteer` (onaylı de�
 | `/student/volunteers/:id` | Student | Gönüllü profili + [Birebir ders iste] | [7.4](#74-gönüllüleri-incele-ve-profil) |
 | `/student/requests` | Student | Birebir isteklerim ve randevularım | [7.6](#76-birebir-özel-ders--mentorluk-randevusu) |
 | `/student/mentor` | Student | Yapay zeka kariyer mentoru | [7.8](#78-kariyer-mentoru) |
+| `/student/solve` | Student | Fotoğrafla soru çöz | [7.14](#714-fotoğrafla-soru-çöz) |
 | `/student/needs` | Student | İhtiyaç ilanlarım | [7.9](#79-bağış) |
 | `/student/profile` | Student | Profilim | [7.10](#710-profil-sayfaları) |
 | `/volunteer` | Volunteer | Panel: durum anahtarı, gelen çağrı, bugünkü randevular/dersler | [7.2](#72-gönüllü-onay-durumu), [7.3](#73-öğrenci-ana-sayfa-ve-soru-sor) |
@@ -612,7 +633,7 @@ Girişten sonra: Student → `/student`, Volunteer → `/volunteer` (onaylı de�
 | `/complaints` | Student, Volunteer, Donor | Şikâyetlerim | [7.12](#712-şikâyet) |
 
 **Üst menü:**
-- Öğrenci: Soru sor · Dersler · Gönüllüler · İsteklerim (bekleyen sayısı rozeti) · Kariyer mentoru · İhtiyaçlarım · Profilim
+- Öğrenci: Soru sor · Soru çöz · Dersler · Gönüllüler · İsteklerim (bekleyen sayısı rozeti) · Kariyer mentoru · İhtiyaçlarım · Profilim
 - Gönüllü: Panel · Derslerim · İstekler (sırası bende olan sayısı rozeti) · Profilim
 - Bağışçı: İhtiyaçlar · Taahhütlerim
 - Admin: Başvurular · Şikâyetler (açık sayısı rozeti) · İhtiyaçlar
@@ -734,7 +755,9 @@ Girişten sonra: Student → `/student`, Volunteer → `/volunteer` (onaylı de�
 
 ### 7.8 Kariyer mentoru
 - "Kariyer mentoru" sayfası: sohbet balonları + mesaj kutusu. Geçmişi **frontend tutar** (state veya `sessionStorage`); her gönderimde son 20 mesajı yollayın, cevabı `assistant` rolüyle ekleyin.
-- Cevap 3-15 sn sürebilir: "Mentor yazıyor..." göstergesi; cevap gelene kadar gönder pasif.
+- Cevap 3-60 sn sürebilir: "Mentor yazıyor..." göstergesi; cevap gelene kadar gönder pasif.
+- `reply` **Markdown** olabilir (başlık, liste, tablo; ör. haftalık çalışma programı): `react-markdown` + `remark-gfm`, formüller için `remark-math` + `rehype-katex`. Ham HTML'e izin vermeyin.
+- [Yeni sohbet] butonu: geçmişi (state / `sessionStorage`) temizler.
 - Cevabın altında `suggestedFields` etiketleri ve `suggestedMentors` kartları (ad, bölüm, üniversite, puan, `field` = "neden önerildi", müsaitse rozet). Kartta [Profili gör] → `/student/volunteers/{id}` ve **[Mentorluk görüşmesi iste]** → [7.6](#76-birebir-özel-ders--mentorluk-randevusu) formu `kind: "Mentorship"` ile.
 - `source === "backend"` ise küçük not: "Yapay zeka mentoru şu an çevrimdışı, basit öneriler gösteriliyor."
 - İlk açılışta örnek sorular: "Hangi bölüm bana uygun?", "Bilgisayar mühendisliği nasıl bir bölüm?", "Sayısal mı eşit ağırlık mı seçmeliyim?"
@@ -797,6 +820,20 @@ Girişten sonra: Student → `/student`, Volunteer → `/volunteer` (onaylı de�
 
 ---
 
+### 7.14 Fotoğrafla soru çöz
+- Sayfa `/student/solve`; menüde "Soru çöz". Üstte iki sekme: **Fotoğraf** ve **Yaz**.
+- **Fotoğraf:** `<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment">` + önizleme + isteğe bağlı not ("2. soru"). Göndermeden önce tarayıcıda küçültün (uzun kenar ~1600 px, JPEG kalite ~0.85; canvas ile) — hem hız hem 5 MB sınırı için. `FormData` ile `image` ve `note` alanlarıyla `POST /api/solver/photo`.
+- **Yaz:** metin kutusu → `POST /api/solver/text`.
+- Bekleme 10-60 sn: "Soru çözülüyor..." göstergesi; buton pasif.
+- **Sonuç:**
+  - "Okunan soru" kutusu **düzenlenebilir** (`recognizedText`) + [Düzelttim, tekrar çöz] → `POST /api/solver/text` ile düzeltilmiş metin.
+  - `subject` etiketi, `answer` vurgulu kutu, altında `explanation` (Markdown + KaTeX, ham HTML kapalı).
+  - `confident === false` → sarı uyarı: "Yapay zeka bu çözümden emin değil."
+  - `source === "backend"` → "Yapay zeka şu an çevrimdışı" notu (açıklama metni zaten bunu söyler).
+  - Her sonucun altında: "Bu çözüm yapay zeka tarafından üretildi, hatalı olabilir." ve **[Gönüllü eğitmene sor]** → soru sor ekranına ([7.3](#73-öğrenci-ana-sayfa-ve-soru-sor)) `recognizedText` dolu olarak gider (mevcut `POST /api/questions`).
+- Sayfada bilgi notu: "Fotoğrafın çözüm için yapay zeka servisine gönderilir ve saklanmaz. Yüzünü veya kişisel bilgilerini içeren fotoğraf yükleme."
+- Hata: `400`/`413` → alanın altında backend'in `title` mesajı; `429` → "Biraz bekleyip tekrar dene."
+
 ## 8. Ortak bileşenler ve davranışlar
 
 ### 8.1 Bileşenler
@@ -849,7 +886,7 @@ Girişten sonra: Student → `/student`, Volunteer → `/volunteer` (onaylı de�
 | `pages/donor/DonorHome.tsx` | Bağış `TODO(backend)` | `GET /api/donations/needs` + taahhüt ([7.9](#79-bağış)) |
 | `realtime/RealtimeContext.tsx` | Eski olaylar | `privateRequestUpdated`, `donationUpdated`, `lessonStarted`, `lessonCancelled`, `sessionEnded` ekleyin |
 | `components/Layout.tsx` | Kısıtlı menü | [§6](#6-sayfa-haritası)'daki menüler |
-| Yeni sayfalar | yok | Öğrenci: Dersler, İsteklerim, Kariyer mentoru, İhtiyaçlarım · Gönüllü: Derslerim, İstekler · Bağışçı: Taahhütlerim · Admin: Şikâyetler, İhtiyaçlar · Ortak: Şikâyetlerim |
+| Yeni sayfalar | yok | Öğrenci: Dersler, İsteklerim, Kariyer mentoru, Soru çöz ([7.14](#714-fotoğrafla-soru-çöz)), İhtiyaçlarım · Gönüllü: Derslerim, İstekler · Bağışçı: Taahhütlerim · Admin: Şikâyetler, İhtiyaçlar · Ortak: Şikâyetlerim |
 
 **Önerilen sıra** (demo için en değerli olandan): 1) oturum odası (tahta + altyazı) ve aktif oturum → 2) puanlama → 3) açık dersler → 4) birebir istek/randevu → 5) kariyer mentoru → 6) bağış → 7) şikâyet + admin şikâyet paneli.
 
@@ -863,7 +900,7 @@ Bunlar için endpoint **yok**; uydurmayın. Gerekirse arayüzde gizleyin veya "Y
 |---|---|
 | Şifre sıfırlama / e-posta doğrulama / şifre değiştirme | Demo hesaplarla çalışın |
 | Token yenileme (refresh) | 4 saat sonra yeniden giriş |
-| Profil fotoğrafı, dosya/görsel yükleme (soru fotoğrafı dahil) | Soru yalnızca metin; formül için oda tahtası |
+| Profil fotoğrafı, genel dosya/görsel yükleme | Tek istisna: yapay zeka soru çözümü için `POST /api/solver/photo` (fotoğraf saklanmaz). Gönüllüye sorulan soru yalnızca metin; formül için oda tahtası |
 | Kullanıcılar arası mesajlaşma / sohbet | İletişim: istek mesajı, öneri notları ve oturum odası |
 | Öğrencinin geçmiş soruları listesi | Yalnızca `GET /api/questions/current` |
 | Bildirim geçmişi / okunmamış bildirim listesi | Bildirimler yalnızca anlık (SignalR); listeleri REST'ten çekin |
