@@ -12,6 +12,11 @@ public class QuestionRequest
     public string Text { get; set; } = string.Empty;
     /// <summary>Soruya fotoğraf eklendi mi (fotoğrafın kendisi QuestionImage tablosunda).</summary>
     public bool HasImage { get; set; }
+    /// <summary>
+    /// Ders ipucu (ör. "Fizik"): yapay zekanın sorudan/fotoğraftan belirlediği ders. Müfredatta uygun
+    /// konu bulunamazsa eşleştirme bu derse göre yapılır; konu bulunursa konunun dersi esas alınır.
+    /// </summary>
+    public string? SubjectHint { get; set; }
 
     // Yapay zeka analiz sonucu
     public string? TopicCode { get; set; }

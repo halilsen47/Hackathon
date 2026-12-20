@@ -83,6 +83,7 @@ internal class QuestionRequestConfiguration : IEntityTypeConfiguration<QuestionR
     public void Configure(EntityTypeBuilder<QuestionRequest> b)
     {
         b.Property(x => x.Text).HasMaxLength(4000).IsRequired();
+        b.Property(x => x.SubjectHint).HasMaxLength(64);
         b.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId);
         b.HasOne(x => x.Topic).WithMany().HasForeignKey(x => x.TopicCode);
         b.HasOne(x => x.Session).WithMany().HasForeignKey(x => x.SessionId);

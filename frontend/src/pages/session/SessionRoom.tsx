@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { lessonsApi, privateRequestsApi, questionApi, ratingsApi, sessionsApi } from "../../api/endpoints";
+import { QuestionPhoto } from "../../components/QuestionPhoto";
 import { errorMessage } from "../../api/http";
 import type { ActiveSession, Caption, PaceWarning, PendingRating, Question, RoomMember } from "../../api/types";
 import { homePathFor, useAuth } from "../../auth/AuthContext";
@@ -152,9 +153,10 @@ export function SessionRoom() {
       )}
 
       {question && (
-        <details className="rounded-lg bg-white px-4 py-2 text-sm ring-1 ring-stone-200">
-          <summary className="cursor-pointer font-medium text-stone-600">Soru</summary>
-          <p className="mt-2 text-stone-700">{question.text}</p>
+        <details open={question.hasImage} className="rounded-lg bg-white px-4 py-2 text-sm ring-1 ring-stone-200">
+          <summary className="cursor-pointer font-medium text-stone-600">Soru{question.hasImage && " (fotoğraflı)"}</summary>
+          <p className="mt-2 whitespace-pre-line text-stone-700">{question.text}</p>
+          {question.hasImage && <QuestionPhoto questionId={question.id} className="mt-2 max-w-md" />}
         </details>
       )}
 

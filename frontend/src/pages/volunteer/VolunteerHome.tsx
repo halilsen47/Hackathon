@@ -5,6 +5,7 @@ import { offerApi, volunteerApi } from "../../api/endpoints";
 import { PendingRatingsCard } from "../../components/LiveNotices";
 import { VolunteerAgenda } from "./VolunteerAgenda";
 import { ApiError, errorMessage, parseUtc } from "../../api/http";
+import { QuestionPhoto } from "../../components/QuestionPhoto";
 import type { IncomingOffer, PresenceStatus, VolunteerProfile } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { Alert, Badge, Button, Card, PageHeader, Spinner } from "../../components/ui";
@@ -233,7 +234,8 @@ function OfferDialog({ offer, onClose, onAccepted }: {
             {offer.topicName && <Badge>{offer.topicName}</Badge>}
             {offer.needsCaptions && <Badge tone="amber">Altyazı kullanıyor</Badge>}
           </div>
-          <blockquote className="mt-4 max-h-48 overflow-y-auto rounded-lg bg-stone-50 p-4 text-stone-700">{offer.text}</blockquote>
+          <blockquote className="mt-4 max-h-48 overflow-y-auto whitespace-pre-line rounded-lg bg-stone-50 p-4 text-stone-700">{offer.text}</blockquote>
+          {offer.hasImage && <QuestionPhoto questionId={offer.questionId} className="mt-3" />}
           {offer.needsCaptions && (
             <p className="mt-3 text-sm text-amber-800">Bu öğrenci duyma engelli; görüşmede tane tane konuşmanız önemli.</p>
           )}

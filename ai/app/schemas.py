@@ -1,4 +1,4 @@
-"""Backend ile ortak JSON s?zle?mesi: docs/ai-contract.md."""
+"""Backend ile ortak JSON sözleşmesi: docs/ai-contract.md."""
 
 from typing import Literal
 from pydantic import BaseModel, Field
@@ -10,10 +10,10 @@ ExpertiseKind = Literal["Curriculum", "Mentorship"]
 # ---------- /analyze
 
 class AnalyzeRequest(BaseModel):
-    text: str = Field(..., min_length=3, max_length=2000, description="??rencinin soru metni")
-    level: Level | None = Field(None, description="??rencinin kademesi")
-    grade: int | None = Field(None, ge=1, le=12, description="??rencinin s?n?f?")
-    subject: str | None = Field(None, description="?ste?e ba?l? ders s?zgeci, ?rn. 'Matematik'")
+    text: str = Field(..., min_length=3, max_length=2000, description="Öğrencinin soru metni")
+    level: Level | None = Field(None, description="Öğrencinin kademesi")
+    grade: int | None = Field(None, ge=1, le=12, description="Öğrencinin sınıfı")
+    subject: str | None = Field(None, description="İsteğe bağlı ders süzgeci, örn. 'Matematik'")
 
 
 class TopicRef(BaseModel):
@@ -32,7 +32,7 @@ class Alternative(BaseModel):
 
 
 class AnalyzeResponse(BaseModel):
-    topicCode: str | None = Field(None, description="curriculum.json kodu; emin de?ilse null")
+    topicCode: str | None = Field(None, description="curriculum.json kodu; emin değilse null")
     difficulty: int = Field(..., ge=1, le=5, description="1 kolay - 5 zor")
     confidence: float = Field(..., ge=0, le=1)
     topic: TopicRef | None = None
@@ -67,7 +67,7 @@ class RankCandidate(BaseModel):
     university: str | None = None
     ratingAverage: float = 0
     ratingCount: int = 0
-    bio: str | None = Field(None, description="G?n?ll?n?n kendi yazd??? tan?t?m (en fazla 500 karakter)")
+    bio: str | None = Field(None, description="Gönüllünün kendi yazdığı tanıtım (en fazla 500 karakter)")
     expertises: list[RankExpertise] = Field(default_factory=list)
 
 
@@ -140,9 +140,9 @@ class SolveStudent(BaseModel):
 
 
 class SolveRequest(BaseModel):
-    imageBase64: str | None = Field(None, description="Foto?raf varsa base64 (jpeg/png/webp, en fazla 5 MB)")
+    imageBase64: str | None = Field(None, description="Fotoğraf varsa base64 (jpeg/png/webp, en fazla 5 MB)")
     mimeType: str | None = Field("image/jpeg", description="image/jpeg | image/png | image/webp")
-    text: str | None = Field(None, max_length=4000, description="??rencinin yazd??? soru ya da d?zeltti?i metin")
+    text: str | None = Field(None, max_length=4000, description="Öğrencinin yazdığı soru ya da düzelttiği metin")
     student: SolveStudent = Field(default_factory=SolveStudent)
 
 

@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext";
-import { GuestOnly, HomeRedirect, RequireRole } from "./auth/guards";
+import { GuestOnly, LandingOrHome, RequireRole } from "./auth/guards";
 import { AppLayout } from "./components/Layout";
 import { ToastProvider } from "./components/Toast";
 import { AdminVolunteersPage } from "./pages/admin/AdminVolunteersPage";
@@ -14,7 +14,6 @@ import { RequestsPage } from "./pages/RequestsPages";
 import { SessionRoom } from "./pages/session/SessionRoom";
 import { AskPage } from "./pages/student/AskPage";
 import { MentorPage } from "./pages/student/MentorPage";
-import { SolvePage } from "./pages/student/SolvePage";
 import { VolunteerDetailPage, VolunteersPage } from "./pages/student/VolunteersPage";
 import { VolunteerHome } from "./pages/volunteer/VolunteerHome";
 import { RealtimeProvider } from "./realtime/RealtimeContext";
@@ -36,7 +35,7 @@ export default function App() {
                 <Route element={<AppLayout />}>
                   <Route element={<RequireRole roles={["Student"]} />}>
                     <Route path="/student" element={<AskPage />} />
-                    <Route path="/student/solve" element={<SolvePage />} />
+                    <Route path="/student/solve" element={<Navigate to="/student" replace />} />
                     <Route path="/student/lessons" element={<StudentLessonsPage />} />
                     <Route path="/student/volunteers" element={<VolunteersPage />} />
                     <Route path="/student/volunteers/:id" element={<VolunteerDetailPage />} />
@@ -69,7 +68,7 @@ export default function App() {
                 </Route>
               </Route>
 
-              <Route path="/" element={<HomeRedirect />} />
+              <Route path="/" element={<LandingOrHome />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </ToastProvider>

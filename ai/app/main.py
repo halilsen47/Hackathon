@@ -26,14 +26,14 @@ state: dict = {}
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     state["index"] = TopicIndex()
-    state["index"].search("?s?nma")
+    state["index"].search("ısınma")
     state["mentor"] = MentorEngine()
     try:
         chat(model=LLM_MODEL, messages=[{"role": "user", "content": "merhaba"}],
              think=False, keep_alive=-1, options={"num_predict": 1})
     except Exception as e:
-        print(f"Uyar?: Ollama ba?lang?? ?s?nmas? atland? ({e})")
-    print(f"Haz?r ({SERVICE_VERSION}): {len(state['index'].topics)} konu, yerel yedek {LLM_MODEL}")
+        print(f"Uyarı: Ollama başlangıç ısınması atlandı ({e})")
+    print(f"Hazır ({SERVICE_VERSION}): {len(state['index'].topics)} konu, yerel yedek {LLM_MODEL}")
     yield
 
 

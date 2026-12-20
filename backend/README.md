@@ -73,7 +73,7 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 | POST | `/api/admin/volunteers/{id}/approve` \| `reject` \| `suspend` | Admin | Karar (isteğe bağlı gövde: `{ "note": "..." }`) |
 | PUT | `/api/volunteers/me/presence` | Onaylı gönüllü | `{ "presence": "Available" \| "Offline" }` |
 | GET | `/api/volunteers/me/offer` | Onaylı gönüllü | Yanıt bekleyen çağrı (yoksa 204) |
-| POST | `/api/questions` | Student | Soru gönder → analiz → eğitmene çağrı (`{ "text": "..." }`) |
+| POST | `/api/questions` | Student | Soru gönder → analiz → eğitmene çağrı (`{ "text": "...", "subject": "Fizik" }`; `subject` isteğe bağlı ders ipucu: konu bulunamazsa ya da çelişirse eşleştirme bu derse göre) |
 | GET | `/api/questions/current` | Student | Açık soru (yoksa 204) |
 | GET | `/api/questions/{id}` | sahibi / eğitmen / Admin | Soru durumu |
 | POST | `/api/questions/{id}/cancel` | Student | Oturum başlamadan iptal |
@@ -89,7 +89,7 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 | GET | `/api/ratings/pending` | giriş yapmış | Puanlanmayı bekleyen oturumlar |
 | GET | `/api/sessions/active` | giriş yapmış | Kullanıcının canlı oturumu (yoksa 204) |
 | POST | `/api/mentor/chat` | Student | Yapay zeka kariyer mentorluğu sohbeti (geçmişi frontend gönderir) |
-| POST | `/api/questions/photo` | Student | Fotoğraflı soru (multipart `image` + isteğe bağlı `text`); metin kısaysa konu için fotoğraf yapay zekaya okutulur |
+| POST | `/api/questions/photo` | Student | Fotoğraflı soru (multipart `image` + isteğe bağlı `text`, `subject`); metin kısaysa konu için fotoğraf yapay zekaya okutulur |
 | GET | `/api/questions/{id}/image` | sahibi / çağrı alan eğitmen / Admin | Soru fotoğrafı |
 | POST | `/api/solver/photo` | Student | Fotoğrafı çekilen soruyu yapay zeka ile çözme (multipart `image` JPEG/PNG/WEBP ≤ 5 MB, isteğe bağlı `note` ≤ 2000; fotoğraf saklanmaz) |
 | POST | `/api/solver/text` | Student | Yazılı soruyu (ya da okunan metnin düzeltilmiş halini) çözme |

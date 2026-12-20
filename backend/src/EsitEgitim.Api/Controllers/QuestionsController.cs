@@ -32,6 +32,8 @@ public class QuestionsController(IQuestionService questions) : ControllerBase
         [Required] public IFormFile Image { get; set; } = null!;
         /// <summary>İsteğe bağlı açıklama/soru metni (en fazla 2000 karakter).</summary>
         [StringLength(2000)] public string? Text { get; set; }
+        /// <summary>İsteğe bağlı ders ipucu (ör. yapay zeka çözümünün subject'i).</summary>
+        [StringLength(64)] public string? Subject { get; set; }
     }
 
     /// <summary>
@@ -48,7 +50,7 @@ public class QuestionsController(IQuestionService questions) : ControllerBase
     public async Task<QuestionDto> CreateWithPhoto([FromForm] CreatePhotoQuestionForm form, CancellationToken ct)
     {
         var (bytes, type) = await ImageUpload.ReadAsync(form.Image, ct);
-        return await questions.CreateWithImageAsync(User.GetUserId(), form.Text, bytes, type, ct);
+        return await questions.CreateWithImageAsync(User.GetUserId(), form.Text, form.Subject, bytes, type, ct);
     }
 
     /// <summary>Soru fotoğrafı (sahibi öğrenci, çağrı alan eğitmen veya admin). Fotoğraf yoksa 404.</summary>

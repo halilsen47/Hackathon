@@ -3,8 +3,10 @@ using EsitEgitim.Core.Domain.Enums;
 
 namespace EsitEgitim.Core.Application.Questions;
 
+/// <param name="Subject">İsteğe bağlı ders ipucu (ör. yapay zeka çözümünün <c>subject</c>'i): müfredatta konu bulunamazsa eşleştirmede kullanılır.</param>
 public record CreateQuestionRequest(
-    [Required, StringLength(2000, MinimumLength = 10)] string Text);
+    [Required, StringLength(2000, MinimumLength = 10)] string Text,
+    [StringLength(64)] string? Subject = null);
 
 public record SetPresenceRequest(PresenceStatus Presence);
 
@@ -70,7 +72,7 @@ public interface IQuestionService
     // Öğrenci
     Task<QuestionDto> CreateAsync(Guid studentId, CreateQuestionRequest request, CancellationToken ct);
     /// <summary>Fotoğraflı soru. Metin isteğe bağlı; kısaysa konu analizi için fotoğraf yapay zekaya okutulur.</summary>
-    Task<QuestionDto> CreateWithImageAsync(Guid studentId, string? text, byte[] image, string contentType, CancellationToken ct);
+    Task<QuestionDto> CreateWithImageAsync(Guid studentId, string? text, string? subject, byte[] image, string contentType, CancellationToken ct);
     Task<QuestionDto?> GetCurrentForStudentAsync(Guid studentId, CancellationToken ct);
     Task<QuestionDto> CancelAsync(Guid questionId, Guid studentId, CancellationToken ct);
 

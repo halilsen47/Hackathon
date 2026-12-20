@@ -94,6 +94,7 @@ export interface Question {
   attemptCount: number;
   createdAt: string; closedAt: string | null;
   session: SessionInfo | null;
+  hasImage: boolean;                   // fotoğraflı soru: questionApi.image(id)
 }
 export interface IncomingOffer {
   offerId: string; questionId: string; text: string;
@@ -101,6 +102,7 @@ export interface IncomingOffer {
   level: EducationLevel; grade: number; difficulty: number | null;
   studentFirstName: string; needsCaptions: boolean;
   expiresAt: string;
+  hasImage: boolean;                   // fotoğraflı soru: questionApi.image(questionId)
 }
 
 // ---------- SignalR olayları (frontend-guide §5)

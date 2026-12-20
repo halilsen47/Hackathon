@@ -63,15 +63,15 @@ public class QuestionService(
     // ---------------------------------------------------------------- Öğrenci
 
     public Task<QuestionDto> CreateAsync(Guid studentId, CreateQuestionRequest request, CancellationToken ct) =>
-        CreateCoreAsync(studentId, request.Text.Trim(), null, ct);
+        CreateCoreAsync(studentId, request.Text.Trim(), request.Subject, null, ct);
 
-    public Task<QuestionDto> CreateWithImageAsync(Guid studentId, string? text, byte[] image, string contentType, CancellationToken ct) =>
-        CreateCoreAsync(studentId, (text ?? "").Trim(), new QuestionImageFile(image, contentType), ct);
+    public Task<QuestionDto> CreateWithImageAsync(Guid studentId, string? text, string? subject, byte[] image, string contentType, CancellationToken ct) =>
+        CreateCoreAsync(studentId, (text ?? "").Trim(), subject, new QuestionImageFile(image, contentType), ct);
 
     /// <summary>Fotoğraflı soruda metin bundan kısaysa konu analizi için fotoğraf okutulur.</summary>
     private const int MinAnalyzableText = 10;
 
-    private async Task<QuestionDto> CreateCoreAsync(Guid studentId, string text, QuestionImageFile? image, CancellationToken ct)
+    private async Task<QuestionDto> CreateCoreAsync(Guid studentId, string text, string? subjectHint, QuestionImageFile? image, CancellationToken ct)
     {
         Guid questionId;
         using (await locks.AcquireAsync(studentId, ct))
@@ -101,6 +101,7 @@ public class QuestionService(
                 var read = await ai.SolveAsync(new AiSolveRequest(Convert.ToBase64String(image.Data), image.ContentType,
                     text.Length > 0 ? text : null, new AiSolveStudent(student.Level, student.Grade)), ct);
                 var recognized = (read.RecognizedText ?? "").Trim();
+                if (string.IsNullOrWhiteSpace(subjectHint)) subjectHint = read.Subject;
                 if (recognized.Length > 0)
                 {
                     var combined = text.Length > 0 ? text + "\n" + recognized : recognized;
@@ -119,6 +120,12 @@ public class QuestionService(
                 ? code
                 : null;
 
+            // Ders ipucu (sorunun/fotoğrafın yapay zekayla okunmasından) konu analiziyle çelişirse ipucu esas alınır:
+            // metin/embedding analizi fotoğrafı görmez, ipucu görür.
+            question.SubjectHint = await NormalizeSubjectAsync(subjectHint, student.Level, ct);
+            if (topicCode is not null && question.SubjectHint is { } hint
+                && !await db.CurriculumTopics.AnyAsync(t => t.Code == topicCode && t.Subject == hint, ct))
+                topicCode = null;
             question.TopicCode = topicCode;
             question.Difficulty = Math.Clamp(analysis.Difficulty, 1, 5);
             question.AnalysisConfidence = Math.Clamp(analysis.Confidence, 0, 1);
@@ -448,7 +455,7 @@ public class QuestionService(
     private async Task<int> BuildOffersAsync(QuestionRequest q, CancellationToken ct)
     {
         var profile = q.Student.StudentProfile ?? throw AppException.NotFound("Öğrenci profili");
-        var subject = q.Topic?.Subject;
+        var subject = q.Topic?.Subject ?? q.SubjectHint;
 
         var tried = await db.QuestionOffers.Where(o => o.QuestionRequestId == q.Id)
             .Select(o => o.VolunteerId).ToListAsync(ct);
@@ -498,6 +505,30 @@ public class QuestionService(
 
     // ---------------------------------------------------------------- Yardımcılar
 
+    /// <summary>
+    /// Yapay zekanın/istemcinin verdiği ders adını öğrencinin kademesindeki müfredat derslerinden birine
+    /// çevirir (ör. "fizik" → "Fizik", ortaokulda "Fizik" → "Fen Bilimleri", "Geometri" → "Matematik").
+    /// Eşleşmezse null: eşleştirme ders süzgeci olmadan yapılır.
+    /// </summary>
+    private async Task<string?> NormalizeSubjectAsync(string? hint, EducationLevel level, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(hint)) return null;
+        var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+        var key = hint.Trim().ToLower(tr);
+        var subjects = await db.CurriculumTopics.AsNoTracking().Where(t => t.Level == level)
+            .Select(t => t.Subject).Distinct().ToListAsync(ct);
+
+        string? Find(string name) => subjects.FirstOrDefault(s => s.ToLower(tr) == name);
+        return Find(key) ?? key switch
+        {
+            "geometri" => Find("matematik"),
+            "fizik" or "kimya" or "biyoloji" or "fen" => Find("fen bilimleri"),
+            "fen bilimleri" => null,
+            "edebiyat" or "türk dili ve edebiyatı" => Find("türkçe"),
+            _ => null
+        };
+    }
+
     /// <summary>Yapay zekaya giden bio: boşsa null, en fazla 500 karakter.</summary>
     private static string? BioForAi(string? bio)
     {
@@ -531,7 +562,7 @@ public class QuestionService(
     {
         var profile = q.Student.StudentProfile!;
         return new IncomingOfferDto(
-            offer.Id, q.Id, q.Text, q.TopicCode, q.Topic?.Topic, q.Topic?.Subject,
+            offer.Id, q.Id, q.Text, q.TopicCode, q.Topic?.Topic, q.Topic?.Subject ?? q.SubjectHint,
             profile.Level, profile.Grade, q.Difficulty,
             q.Student.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "",
             profile.NeedsCaptions, offer.ExpiresAt!.Value, q.HasImage);
@@ -553,7 +584,7 @@ public class QuestionService(
                 q.Session.VolunteerId, q.Session.Volunteer.FullName,
                 q.StudentId, q.Student.FullName, q.Session.CaptionsEnabled, q.Session.StartsAt, q.Session.Status);
 
-        return new QuestionDto(q.Id, q.Text, q.Status, q.TopicCode, q.Topic?.Topic, q.Topic?.Subject,
+        return new QuestionDto(q.Id, q.Text, q.Status, q.TopicCode, q.Topic?.Topic, q.Topic?.Subject ?? q.SubjectHint,
             q.Difficulty, q.AnalysisConfidence, q.Offers.Count(o => o.OfferedAt != null),
             q.CreatedAt, q.ClosedAt, session, q.HasImage);
     }

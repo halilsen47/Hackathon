@@ -434,8 +434,8 @@ type WhiteboardOp =
 ### 4.3 Anlık soru
 | Metot | Yol | Kim | Gövde → Cevap |
 |---|---|---|---|
-| POST | `/api/questions` | Student | `{ text }` (10-2000 karakter) → `Question` (aynı anda tek açık soru; dk'da 3) |
-| POST | `/api/questions/photo` | Student | `multipart/form-data`: `image` (JPEG/PNG/WEBP, en fazla 5 MB) + isteğe bağlı `text` (en fazla 2000) → `Question` (`hasImage: true`). Kurallar ve sınır yukarıdakiyle aynı. Metin 10 karakterden kısaysa konu için fotoğraf yapay zekaya okutulur ve `text` okunan soru olur (birkaç saniye sürebilir) |
+| POST | `/api/questions` | Student | `{ text, subject? }` (text 10-2000 karakter) → `Question` (aynı anda tek açık soru; dk'da 3). `subject`: isteğe bağlı **ders ipucu** — öğrenci önce yapay zekaya çözdürdüyse `SolveResult.subject`'i gönderin; müfredatta konu bulunamazsa ya da analiz başka dersten bir konu seçerse eğitmen bu derse göre seçilir (ör. "Fizik"; ortaokulda "Fen Bilimleri"ne, "Geometri" "Matematik"e çevrilir) |
+| POST | `/api/questions/photo` | Student | `multipart/form-data`: `image` (JPEG/PNG/WEBP, en fazla 5 MB) + isteğe bağlı `text` (en fazla 2000) ve `subject` (ders ipucu, yukarıdaki gibi) → `Question` (`hasImage: true`). Kurallar ve sınır yukarıdakiyle aynı. Metin 10 karakterden kısaysa konu için fotoğraf yapay zekaya okutulur ve `text` okunan soru olur (birkaç saniye sürebilir) |
 | GET | `/api/questions/{id}/image` | sahibi / çağrı alan eğitmen / Admin | → resim dosyası (yoksa 404). `<img src>` token gönderemez: `fetch` + `Authorization` ile alıp `URL.createObjectURL(blob)` kullanın |
 | GET | `/api/questions/current` | Student | → `Question` veya **204** |
 | GET | `/api/questions/{id}` | sahibi / çağrı alan eğitmen / Admin | → `Question` |
@@ -614,7 +614,8 @@ Girişten sonra: Student → `/student`, Volunteer → `/volunteer` (onaylı de�
 
 | Yol | Rol | Sayfa | Bölüm |
 |---|---|---|---|
-| `/login`, `/register` | misafir | Giriş, kayıt (Öğrenci / Gönüllü / Bağışçı) | [7.1](#71-giriş-ve-kayıt) |
+| `/` | misafir | Animasyonlu tanıtım sayfası (giriş yapmışsa kendi ana sayfasına yönlenir) | — |
+| `/login`, `/register` | misafir | Giriş, kayıt (Öğrenci / Gönüllü / Bağışçı; `state.role` ile sekme seçili açılır) | [7.1](#71-giriş-ve-kayıt) |
 | `/student` | Student | Ana sayfa: soru sor + kısayollar | [7.3](#73-öğrenci-ana-sayfa-ve-soru-sor) |
 | `/student/lessons` | Student | Açık dersler + derslerim | [7.5](#75-açık-dersler) |
 | `/student/volunteers` | Student | Gönüllüleri incele | [7.4](#74-gönüllüleri-incele-ve-profil) |
@@ -670,7 +671,7 @@ Girişten sonra: Student → `/student`, Volunteer → `/volunteer` (onaylı de�
 - **Soru kutusu:** metin alanı (en fazla 2000 karakter) + altında fotoğraf alanı: [Fotoğraf çek] (`<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment">`), [Galeriden seç], masaüstünde sürükle-bırak. Fotoğraf eklenince küçük önizleme + [Kaldır]. Göndermeden önce tarayıcıda küçültün (uzun kenar ~1600 px, JPEG kalite ~0.85; canvas) — hız ve 5 MB sınırı için.
 - Bilgi notu: "Fotoğrafın yapay zeka servisine ve sorunu kabul eden eğitmene gösterilir. Yüzünü veya kişisel bilgilerini içeren fotoğraf yükleme."
 - **İki buton** (metin ≥ 10 karakter **ya da** fotoğraf varsa aktif; yapay zeka için metin ≥ 3 karakter yeter):
-  - **[Gönüllü eğitmen bul]** → fotoğraf varsa `POST /api/questions/photo` (`image` + `text`), yoksa `POST /api/questions` → aşağıdaki soru akışı.
+  - **[Gönüllü eğitmen bul]** → fotoğraf varsa `POST /api/questions/photo` (`image` + `text`), yoksa `POST /api/questions` → aşağıdaki soru akışı. Öğrenci önce yapay zekaya çözdürdüyse `text` = yazdığı metin + (düzeltilmiş) `recognizedText`, `subject` = `SolveResult.subject`: eşleştirme fotoğraftaki soruya göre yapılır ve backend fotoğrafı ikinci kez okutmaz.
   - **[Yapay zekaya çözdür]** → fotoğraf varsa `POST /api/solver/photo` (`image` + `note` = yazılan metin), yoksa `POST /api/solver/text` → aynı sayfada çözüm kartı (aşağıda).
 - Metin ve fotoğraf iki yol arasında **sayfa state'inde kalır**: öğrenci bir yoldan diğerine geçerken hiçbir şeyi yeniden girmez.
 - Altında kartlar: Puanlanmayı bekleyen oturumlar (`GET /api/ratings/pending`), sıradaki randevum (`/api/private-requests/mine?active=true`), yaklaşan derslerim (`/api/lessons/mine`).
@@ -887,7 +888,7 @@ Girişten sonra: Student → `/student`, Volunteer → `/volunteer` (onaylı de�
 | `App.tsx` → `/session/:questionId` | Yalnızca anlık soru | `/session/:sessionId` yapın; türü `GET /api/sessions/active`'ten alın ([7.7](#77-oturum-odası)) |
 | `pages/session/SessionRoom.tsx` | Tahta ve altyazı `TODO(backend)` | SignalR odasına bağlayın: `JoinSession`, `DrawWhiteboard`, `whiteboardOp`, `SendCaption`, `captionReceived`, `paceWarning`, `SetDrawPermission`, `sessionEnded` ([§5.2](#52-oturum-odası-aynı-bağlantı)) |
 | `pages/student/AskPage.tsx` | Puanlama `TODO(backend)`; yalnızca metin | Tek sayfa akış: metin + fotoğraf, [Gönüllü eğitmen bul] / [Yapay zekaya çözdür], NoVolunteer'da yapay zeka önerisi, çözüm kartı ([7.3](#73-öğrenci-ana-sayfa-ve-soru-sor)); bitişte puanlama ([7.13](#713-puanlama)) |
-| "Fotoğrafla çöz" sayfası ve menü öğesi | ayrı sayfa | **Kaldırın**; içeriği soru sor sayfasına taşıyın |
+| "Fotoğrafla çöz" sayfası ve menü öğesi | kaldırıldı | `/student/solve` artık `/student`e yönlenir; içerik soru sor sayfasında |
 | `pages/student/VolunteersPage.tsx` | Birebir talep `TODO(backend)` | [Birebir ders iste] / [Mentorluk görüşmesi iste] formu ([7.6](#76-birebir-özel-ders--mentorluk-randevusu)) |
 | `pages/donor/DonorHome.tsx` | Bağış `TODO(backend)` | `GET /api/donations/needs` + taahhüt ([7.9](#79-bağış)) |
 | `realtime/RealtimeContext.tsx` | Eski olaylar | `privateRequestUpdated`, `donationUpdated`, `lessonStarted`, `lessonCancelled`, `sessionEnded` ekleyin |

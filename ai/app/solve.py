@@ -8,34 +8,34 @@ OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3:8b")
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 
-SOLVE_SYSTEM_PROMPT = """Sen T?rkiye m?fredat?na hakim, sab?rl? ve a??klay?c? bir e?itim asistan?s?n.
-??rencinin g?nderdi?i foto?raf? ve/veya soruyu incele.
+SOLVE_SYSTEM_PROMPT = """Sen Türkiye müfredatına hakim, sabırlı ve açıklayıcı bir eğitim asistanısın.
+Öğrencinin gönderdiği fotoğrafı ve/veya soruyu incele.
 
 Kurallar:
-1. E?er foto?raf varsa ?nce soruyu eksiksiz oku ve 'recognizedText' alan?na yaz. Foto?raf yoksa 'recognizedText' alan?n? bo? string ("") b?rak.
-2. E?er foto?raf a??r? bulan?k, karanl?k, kesik veya okunamaz durumdaysa:
+1. Eğer fotoğraf varsa önce soruyu eksiksiz oku ve 'recognizedText' alanına yaz. Fotoğraf yoksa 'recognizedText' alanını boş string ("") bırak.
+2. Eğer fotoğraf aşırı bulanık, karanlık, kesik veya okunamaz durumdaysa:
    - recognizedText: ""
    - subject: null
    - answer: ""
-   - explanation: "Foto?raf net de?il, soruyu daha ayd?nl?k ve net bir ?ekilde tekrar ?eker misin?"
+   - explanation: "Fotoğraf net değil, soruyu daha aydınlık ve net bir şekilde tekrar çeker misin?"
    - confident: false
-   d?nd?r.
-3. Soruyu ??rencinin s?n?f seviyesine uygun, ad?m ad?m ve nedenlerini a??klayarak ??z.
-4. 'explanation' alan?nda Markdown ve matematik/fizik form?lleri i?in $...$ (sat?r i?i) veya $$...$$ (blok) LaTeX kullan.
-5. 'answer' alan? k?sa ve net olsun (?r. "C ??kk?", "12 m/s", "x = 5").
-6. ??z?mden emin de?ilsen 'confident' de?erini false yap ve belirsizli?i a??k?a belirt.
+   döndür.
+3. Soruyu öğrencinin sınıf seviyesine uygun, adım adım ve nedenlerini açıklayarak çöz.
+4. 'explanation' alanında Markdown ve matematik/fizik formülleri için $...$ (satır içi) veya $$...$$ (blok) LaTeX kullan.
+5. 'answer' alanı kısa ve net olsun (ör. "C şıkkı", "12 m/s", "x = 5").
+6. Çözümden emin değilsen 'confident' değerini false yap ve belirsizliği açıkça belirt.
 
-Sadece a?a??daki JSON format?nda yan?t ver:
+Sadece aşağıdaki JSON formatında yanıt ver:
 {
   "recognizedText": "...",
-  "subject": "Matematik | Fizik | Kimya | Biyoloji | T?rk?e | Tarih | Co?rafya | Geometri | null",
+  "subject": "Matematik | Fizik | Kimya | Biyoloji | Türkçe | Tarih | Coğrafya | Geometri | null",
   "answer": "...",
   "explanation": "...",
   "confident": true
 }"""
 
 async def _solve_with_ollama(text: str, level_info: str) -> dict:
-    prompt = f"{SOLVE_SYSTEM_PROMPT}\n\n??renci Seviyesi: {level_info}\nSoru: {text}"
+    prompt = f"{SOLVE_SYSTEM_PROMPT}\n\nÖğrenci Seviyesi: {level_info}\nSoru: {text}"
     async with httpx.AsyncClient(timeout=90.0) as client:
         resp = await client.post(
             f"{OLLAMA_URL}/api/generate",
@@ -57,10 +57,10 @@ async def solve_question(req: dict) -> dict:
     text = (req.get("text") or "").strip()
     student = req.get("student") or {}
 
-    # Gizlilik: Sadece seviye ve s?n?f bilgisi al?n?r, ad/kimlik kesinlikle kullan?lmaz
+    # Gizlilik: Sadece seviye ve sınıf bilgisi alınır, ad/kimlik kesinlikle kullanılmaz
     level = student.get("level") or "Genel"
     grade = student.get("grade")
-    level_info = f"{level} {grade}. s?n?f" if grade else str(level)
+    level_info = f"{level} {grade}. sınıf" if grade else str(level)
 
     image_bytes = None
     if image_b64:
@@ -73,7 +73,7 @@ async def solve_question(req: dict) -> dict:
                 "recognizedText": "",
                 "subject": None,
                 "answer": "",
-                "explanation": "G?nderilen g?rsel verisi okunamad?, l?tfen tekrar y?kler misin?",
+                "explanation": "Gönderilen görsel verisi okunamadı, lütfen tekrar yükler misin?",
                 "confident": False,
                 "source": "fallback",
             }
@@ -82,7 +82,7 @@ async def solve_question(req: dict) -> dict:
                 "recognizedText": "",
                 "subject": None,
                 "answer": "",
-                "explanation": "Foto?raf boyutu 5 MB s?n?r?n? a??yor, daha k???k bir g?rsel y?kler misin?",
+                "explanation": "Fotoğraf boyutu 5 MB sınırını aşıyor, daha küçük bir görsel yükler misin?",
                 "confident": False,
                 "source": "fallback",
             }
@@ -92,18 +92,18 @@ async def solve_question(req: dict) -> dict:
             "recognizedText": "",
             "subject": None,
             "answer": "",
-            "explanation": "??zebilmem i?in bir soru metni yazmal? veya soru foto?raf? y?klemelisin.",
+            "explanation": "Çözebilmem için bir soru metni yazmalı veya soru fotoğrafı yüklemelisin.",
             "confident": False,
             "source": "fallback",
         }
 
-    user_prompt = f"??renci Seviyesi: {level_info}\n"
+    user_prompt = f"Öğrenci Seviyesi: {level_info}\n"
     if text:
-        user_prompt += f"??rencinin Notu / Soru Metni: {text}\n"
+        user_prompt += f"Öğrencinin Notu / Soru Metni: {text}\n"
     else:
-        user_prompt += "G?rseldeki soruyu oku ve ad?m ad?m ??z.\n"
+        user_prompt += "Görseldeki soruyu oku ve adım adım çöz.\n"
 
-    # 1. ?ncelik: Gemini
+    # 1. Öncelik: Gemini
     try:
         data = generate_solve_json(
             system_prompt=SOLVE_SYSTEM_PROMPT,
@@ -120,7 +120,7 @@ async def solve_question(req: dict) -> dict:
             "source": "gemini",
         }
     except Exception as e:
-        print(f"[solve] Gemini hatas?, yede?e ge?iliyor: {e}")
+        print(f"[solve] Gemini hatası, yedeğe geçiliyor: {e}")
 
     # 2. Yedek: Metin varsa yerel qwen3:8b
     if text:
@@ -135,14 +135,14 @@ async def solve_question(req: dict) -> dict:
                 "source": "llm",
             }
         except Exception as e:
-            print(f"[solve] Ollama hatas?: {e}")
+            print(f"[solve] Ollama hatası: {e}")
 
-    # 3. Fallback: Sadece foto?raf varsa ve Gemini kapal?ysa
+    # 3. Fallback: Sadece fotoğraf varsa ve Gemini kapalıysa
     return {
         "recognizedText": "",
         "subject": None,
         "answer": "",
-        "explanation": "?u an foto?raf okuyam?yorum, soruyu metin olarak yazar m?s?n?",
+        "explanation": "Şu an fotoğraf okuyamıyorum, soruyu metin olarak yazar mısın?",
         "confident": False,
         "source": "fallback",
     }

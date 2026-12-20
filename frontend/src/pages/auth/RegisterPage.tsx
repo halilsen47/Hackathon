@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authApi } from "../../api/endpoints";
 import { ApiError, errorMessage } from "../../api/http";
 import type { AuthResponse, AvailabilityInput, EducationLevel, ExpertiseInput } from "../../api/types";
@@ -192,8 +192,12 @@ function DonorForm() {
   );
 }
 
+const TAB_FOR_ROLE: Record<string, Tab> = { Student: "student", Volunteer: "volunteer", Donor: "donor" };
+
 export function RegisterPage() {
-  const [tab, setTab] = useState<Tab>("student");
+  // Tanıtım sayfasındaki "Gönüllü ol / Bağışçı ol" bağlantıları ilgili sekmeyi açar.
+  const role = (useLocation().state as { role?: string } | null)?.role;
+  const [tab, setTab] = useState<Tab>(TAB_FOR_ROLE[role ?? ""] ?? "student");
 
   return (
     <AuthShell wide>

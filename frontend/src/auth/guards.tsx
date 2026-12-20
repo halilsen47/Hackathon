@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import type { Role } from "../api/types";
 import { Spinner } from "../components/ui";
+import { LandingPage } from "../pages/LandingPage";
 import { homePathFor, useAuth } from "./AuthContext";
 
 /** Giriş yapmamış kullanıcıyı girişe, yanlış roldekini kendi ana sayfasına gönderir. */
@@ -34,4 +35,12 @@ export function HomeRedirect() {
   const { user, loading } = useAuth();
   if (loading) return null;
   return <Navigate to={homePathFor(user)} replace />;
+}
+
+/** "/": giriş yapmamış ziyaretçiye tanıtım sayfası, giriş yapmış kullanıcıya kendi ana sayfası. */
+export function LandingOrHome() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (user) return <Navigate to={homePathFor(user)} replace />;
+  return <LandingPage />;
 }

@@ -459,6 +459,10 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("StudentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("SubjectHint")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasMaxLength(4000)

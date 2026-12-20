@@ -1,6 +1,6 @@
 // frontend-guide §4'teki endpoint'lerin tamamı. Burada olmayan bir endpoint'i uydurmayın:
 // backend'de yoksa ekranı mock veriyle yapın ve `TODO(backend)` ile işaretleyin.
-import { ApiError, api } from "./http";
+import { API_URL, ApiError, api, tokenStore } from "./http";
 import type {
   ActiveSession, AdminComplaint, ComplaintReason, ComplaintStatus, CreateComplaintRequest, CreateLessonRequest,
   CreateNeedRequest, CreatePledgeRequest, CreatePrivateRequest, CreateRatingRequest, Lesson, MentorChatReply,
@@ -58,7 +58,26 @@ export const volunteerApi = {
 };
 
 export const questionApi = {
-  ask: (text: string) => api<Question>("/api/questions", { method: "POST", body: { text } }),
+  /** subject: isteğe bağlı ders ipucu (yapay zeka çözümünün subject'i); konu bulunamazsa eşleştirme bu derse göre yapılır. */
+  ask: (text: string, subject?: string | null) =>
+    api<Question>("/api/questions", { method: "POST", body: subject ? { text, subject } : { text } }),
+  /** Fotoğraflı soru: metin isteğe bağlı (≤2000). Metin kısaysa backend konu için fotoğrafı yapay zekaya okutur. */
+  askWithPhoto: (image: Blob, text?: string, subject?: string | null) => {
+    const form = new FormData();
+    form.append("image", image, "soru.jpg");
+    if (text) form.append("text", text);
+    if (subject) form.append("subject", subject);
+    return api<Question>("/api/questions/photo", { method: "POST", body: form });
+  },
+  /** Soru fotoğrafı (sahibi öğrenci, çağrı alan eğitmen, admin). <img src> token gönderemediği için blob olarak alınır. */
+  image: async (id: string): Promise<Blob> => {
+    const auth = tokenStore.get();
+    const res = await fetch(new URL(`/api/questions/${id}/image`, API_URL), {
+      headers: auth ? { Authorization: `Bearer ${auth.accessToken}` } : {},
+    });
+    if (!res.ok) throw new ApiError(res.status, "Fotoğraf yüklenemedi.");
+    return res.blob();
+  },
   /** 204 → açık soru yok (undefined döner). */
   current: () => api<Question | undefined>("/api/questions/current"),
   get: (id: string) => api<Question>(`/api/questions/${id}`),
@@ -161,46 +180,16 @@ export const donationsApi = {
   delivered: (id: string) => api<Pledge>(`/api/donations/pledges/${id}/delivered`, { method: "POST" }),
 };
 
-// TODO(backend): /api/solver/* uçları henüz yok (Halil yazıyor). Geliştirmede uç 404 dönerse örnek
-// cevap gösterilir (isMock). Uç yayına girince gerçek cevap kendiliğinden gelir; bu yedek kaldırılabilir.
-export type SolveResult = SolveResultDto & { isMock?: boolean };
-
-async function withDevMock(call: () => Promise<SolveResultDto>, text?: string): Promise<SolveResult> {
-  try {
-    return await call();
-  } catch (err) {
-    if (import.meta.env.DEV && err instanceof ApiError && err.status === 404) return { ...mockSolve(text), isMock: true };
-    throw err;
-  }
-}
-
-function mockSolve(text?: string): SolveResultDto {
-  return {
-    recognizedText: text ?? "Bir sayının 3 katının 5 fazlası 26 ise bu sayı kaçtır?",
-    subject: "Matematik",
-    answer: "x = 7",
-    explanation: [
-      "### Çözüm",
-      "1. Sayıya $x$ diyelim. Sayının 3 katı $3x$, 5 fazlası $3x + 5$ olur.",
-      "2. Denklemi kuralım: $$3x + 5 = 26$$",
-      "3. İki taraftan 5 çıkaralım: $3x = 21$",
-      "4. İki tarafı 3'e bölelim: $x = 7$",
-      "",
-      "**Kontrol:** $3 \\cdot 7 + 5 = 26$ ✓",
-    ].join("\n"),
-    confident: true,
-    source: "backend",
-  };
-}
+export type SolveResult = SolveResultDto;
 
 export const solverApi = {
-  /** Fotoğraftan çözüm: multipart/form-data (image: jpeg/png/webp, ≤5 MB; note isteğe bağlı). */
-  photo: (image: Blob, note?: string) => withDevMock(() => {
+  /** Fotoğraftan çözüm: multipart/form-data (image: jpeg/png/webp, ≤5 MB; note = öğrencinin yazdığı metin, ≤2000). */
+  photo: (image: Blob, note?: string) => {
     const form = new FormData();
     form.append("image", image, "soru.jpg");
     if (note) form.append("note", note);
     return api<SolveResultDto>("/api/solver/photo", { method: "POST", body: form });
-  }),
-  /** Öğrencinin düzelttiği metni tekrar çözdürür. */
-  text: (text: string) => withDevMock(() => api<SolveResultDto>("/api/solver/text", { method: "POST", body: { text } }), text),
+  },
+  /** Yazılı soruyu (ya da okunan metnin düzeltilmiş halini) çözdürür. */
+  text: (text: string) => api<SolveResultDto>("/api/solver/text", { method: "POST", body: { text } }),
 };

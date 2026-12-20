@@ -17,7 +17,7 @@ def get_client():
 def generate_mentor_reply(system_prompt: str, contents: list[dict], use_search: bool = False) -> str:
     client = get_client()
     if client is None:
-        raise RuntimeError("GEMINI_API_KEY tan?ml? de?il")
+        raise RuntimeError("GEMINI_API_KEY tanımlı değil")
 
     formatted = []
     for msg in contents:
@@ -37,13 +37,13 @@ def generate_mentor_reply(system_prompt: str, contents: list[dict], use_search: 
         config=config,
     )
     if not resp.text:
-        raise RuntimeError("Gemini bo? yan?t d?nd?")
+        raise RuntimeError("Gemini boş yanıt döndü")
     return resp.text.strip()
 
 def generate_solve_json(system_prompt: str, text_prompt: str, image_bytes: bytes | None = None, mime_type: str | None = None) -> dict:
     client = get_client()
     if client is None:
-        raise RuntimeError("GEMINI_API_KEY tan?ml? de?il")
+        raise RuntimeError("GEMINI_API_KEY tanımlı değil")
 
     parts = []
     if image_bytes and mime_type:
@@ -62,5 +62,5 @@ def generate_solve_json(system_prompt: str, text_prompt: str, image_bytes: bytes
         config=config,
     )
     if not resp.text:
-        raise RuntimeError("Gemini bo? JSON yan?t? d?nd?")
+        raise RuntimeError("Gemini boş JSON yanıtı döndü")
     return json.loads(resp.text)
