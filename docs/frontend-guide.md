@@ -297,7 +297,7 @@ interface PendingRating {             // puanlama hatırlatması
 interface VolunteerReview { score: number; comment: string | null; raterFirstName: string; sessionType: SessionType; createdAt: string; }
 
 // ======================= Yapay zeka kariyer mentoru (yalnızca Student)
-interface MentorChatMessage { role: "user" | "assistant"; content: string; }   // content: 1-1000 karakter
+interface MentorChatMessage { role: "user" | "assistant"; content: string; }   // content: 1-4000 karakter
 interface MentorChatRequest { messages: MentorChatMessage[]; }                 // 1-20 mesaj, son mesaj "user"
 interface MentorSuggestion {
   volunteerId: string; fullName: string; department: string; university: string | null;

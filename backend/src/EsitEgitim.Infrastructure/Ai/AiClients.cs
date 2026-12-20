@@ -19,7 +19,7 @@ public class AiOptions
     /// <summary>/analyze ve /rank için bekleme süresi (öğrenci bu sırada bekler).</summary>
     public int TimeoutSeconds { get; set; } = 8;
     /// <summary>/mentor/chat için bekleme süresi (cevap metni üretildiği için daha uzun).</summary>
-    public int MentorTimeoutSeconds { get; set; } = 30;
+    public int MentorTimeoutSeconds { get; set; } = 90;
 }
 
 /// <summary>

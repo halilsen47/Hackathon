@@ -99,7 +99,7 @@ Backend kesin kuralları zaten uygulamıştır: adaylar **onaylı, şu an müsai
 
 ## 3. `POST /mentor/chat` — kariyer mentorluğu sohbeti
 
-Öğrencinin bölüm/kariyer sorusuna cevap verir, uygun bölümleri ve görüşebileceği gönüllü mentorları önerir. Backend sohbet geçmişini tutmaz; her istekte geçmişin tamamı (en fazla 20 mesaj, her biri en fazla 1000 karakter, son mesaj öğrencinin) gelir. Zaman aşımı **30 sn** (`Ai:MentorTimeoutSeconds`).
+Öğrencinin bölüm/kariyer sorusuna cevap verir, uygun bölümleri ve görüşebileceği gönüllü mentorları önerir. Backend sohbet geçmişini tutmaz; her istekte geçmişin tamamı (en fazla 20 mesaj, her biri en fazla 4000 karakter, son mesaj öğrencinin) gelir. Zaman aşımı **90 sn** (`Ai:MentorTimeoutSeconds`).
 
 **İstek**
 ```json
