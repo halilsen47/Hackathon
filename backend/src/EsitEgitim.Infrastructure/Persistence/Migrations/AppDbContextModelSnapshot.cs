@@ -370,6 +370,25 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.QuestionImage", b =>
+                {
+                    b.Property<Guid>("QuestionRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("QuestionRequestId");
+
+                    b.ToTable("QuestionImages");
+                });
+
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.QuestionOffer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -427,6 +446,9 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
 
                     b.Property<int?>("Difficulty")
                         .HasColumnType("int");
+
+                    b.Property<bool>("HasImage")
+                        .HasColumnType("bit");
 
                     b.Property<Guid?>("SessionId")
                         .HasColumnType("uniqueidentifier");
@@ -937,6 +959,17 @@ namespace EsitEgitim.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("PrivateRequest");
+                });
+
+            modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.QuestionImage", b =>
+                {
+                    b.HasOne("EsitEgitim.Core.Domain.Entities.QuestionRequest", "QuestionRequest")
+                        .WithOne()
+                        .HasForeignKey("EsitEgitim.Core.Domain.Entities.QuestionImage", "QuestionRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("QuestionRequest");
                 });
 
             modelBuilder.Entity("EsitEgitim.Core.Domain.Entities.QuestionOffer", b =>

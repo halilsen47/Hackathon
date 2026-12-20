@@ -91,6 +91,18 @@ internal class QuestionRequestConfiguration : IEntityTypeConfiguration<QuestionR
     }
 }
 
+internal class QuestionImageConfiguration : IEntityTypeConfiguration<QuestionImage>
+{
+    public void Configure(EntityTypeBuilder<QuestionImage> b)
+    {
+        b.HasKey(x => x.QuestionRequestId);
+        b.HasOne(x => x.QuestionRequest).WithOne()
+            .HasForeignKey<QuestionImage>(x => x.QuestionRequestId).OnDelete(DeleteBehavior.Cascade);
+        b.Property(x => x.Data).IsRequired();
+        b.Property(x => x.ContentType).HasMaxLength(32).IsRequired();
+    }
+}
+
 internal class QuestionOfferConfiguration : IEntityTypeConfiguration<QuestionOffer>
 {
     public void Configure(EntityTypeBuilder<QuestionOffer> b)

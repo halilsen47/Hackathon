@@ -1,11 +1,11 @@
 // frontend-guide §4'teki endpoint'lerin tamamı. Burada olmayan bir endpoint'i uydurmayın:
 // backend'de yoksa ekranı mock veriyle yapın ve `TODO(backend)` ile işaretleyin.
-import { api } from "./http";
+import { ApiError, api } from "./http";
 import type {
   ActiveSession, AdminComplaint, ComplaintReason, ComplaintStatus, CreateComplaintRequest, CreateLessonRequest,
   CreateNeedRequest, CreatePledgeRequest, CreatePrivateRequest, CreateRatingRequest, Lesson, MentorChatReply,
   MentorChatRequest, MyComplaint, Need, NeedCategory, PendingRating, Pledge, PrivateRequest, ProposeTimeRequest,
-  Rating, ResolveComplaintRequest, ComplaintUser, VolunteerReview, AuthResponse, CurrentUser, CurriculumTopic, EducationLevel, IncomingOffer, LoginRequest,
+  Rating, ResolveComplaintRequest, ComplaintUser, SolveResultDto, VolunteerReview, AuthResponse, CurrentUser, CurriculumTopic, EducationLevel, IncomingOffer, LoginRequest,
   PagedResult, Question, RegisterDonorRequest, RegisterStudentRequest, RegisterVolunteerRequest,
   StudentProfile, UpdateStudentProfileRequest, UpdateVolunteerProfileRequest,
   VolunteerApprovalStatus, VolunteerProfile, VolunteerPublic,
@@ -159,4 +159,48 @@ export const donationsApi = {
   myPledges: () => api<Pledge[]>("/api/donations/pledges/mine"),
   cancelPledge: (id: string) => api<Pledge>(`/api/donations/pledges/${id}/cancel`, { method: "POST" }),
   delivered: (id: string) => api<Pledge>(`/api/donations/pledges/${id}/delivered`, { method: "POST" }),
+};
+
+// TODO(backend): /api/solver/* uçları henüz yok (Halil yazıyor). Geliştirmede uç 404 dönerse örnek
+// cevap gösterilir (isMock). Uç yayına girince gerçek cevap kendiliğinden gelir; bu yedek kaldırılabilir.
+export type SolveResult = SolveResultDto & { isMock?: boolean };
+
+async function withDevMock(call: () => Promise<SolveResultDto>, text?: string): Promise<SolveResult> {
+  try {
+    return await call();
+  } catch (err) {
+    if (import.meta.env.DEV && err instanceof ApiError && err.status === 404) return { ...mockSolve(text), isMock: true };
+    throw err;
+  }
+}
+
+function mockSolve(text?: string): SolveResultDto {
+  return {
+    recognizedText: text ?? "Bir sayının 3 katının 5 fazlası 26 ise bu sayı kaçtır?",
+    subject: "Matematik",
+    answer: "x = 7",
+    explanation: [
+      "### Çözüm",
+      "1. Sayıya $x$ diyelim. Sayının 3 katı $3x$, 5 fazlası $3x + 5$ olur.",
+      "2. Denklemi kuralım: $$3x + 5 = 26$$",
+      "3. İki taraftan 5 çıkaralım: $3x = 21$",
+      "4. İki tarafı 3'e bölelim: $x = 7$",
+      "",
+      "**Kontrol:** $3 \\cdot 7 + 5 = 26$ ✓",
+    ].join("\n"),
+    confident: true,
+    source: "backend",
+  };
+}
+
+export const solverApi = {
+  /** Fotoğraftan çözüm: multipart/form-data (image: jpeg/png/webp, ≤5 MB; note isteğe bağlı). */
+  photo: (image: Blob, note?: string) => withDevMock(() => {
+    const form = new FormData();
+    form.append("image", image, "soru.jpg");
+    if (note) form.append("note", note);
+    return api<SolveResultDto>("/api/solver/photo", { method: "POST", body: form });
+  }),
+  /** Öğrencinin düzelttiği metni tekrar çözdürür. */
+  text: (text: string) => withDevMock(() => api<SolveResultDto>("/api/solver/text", { method: "POST", body: { text } }), text),
 };

@@ -35,7 +35,9 @@ public record QuestionDto(
     int AttemptCount,
     DateTime CreatedAt,
     DateTime? ClosedAt,
-    SessionInfoDto? Session);
+    SessionInfoDto? Session,
+    /// Soruya fotoğraf eklendiyse true: GET /api/questions/{id}/image
+    bool HasImage);
 
 /// <summary>Eğitmenin ekranına düşen çağrı.</summary>
 public record IncomingOfferDto(
@@ -50,7 +52,12 @@ public record IncomingOfferDto(
     int? Difficulty,
     string StudentFirstName,
     bool NeedsCaptions,
-    DateTime ExpiresAt);
+    DateTime ExpiresAt,
+    /// Soruya fotoğraf eklendiyse true: GET /api/questions/{QuestionId}/image
+    bool HasImage);
+
+/// <summary>Soru fotoğrafı (baytlar ve tür).</summary>
+public record QuestionImageFile(byte[] Data, string ContentType);
 
 /// <summary>
 /// Anlık soru çözümü akışı:
@@ -62,11 +69,15 @@ public interface IQuestionService
 {
     // Öğrenci
     Task<QuestionDto> CreateAsync(Guid studentId, CreateQuestionRequest request, CancellationToken ct);
+    /// <summary>Fotoğraflı soru. Metin isteğe bağlı; kısaysa konu analizi için fotoğraf yapay zekaya okutulur.</summary>
+    Task<QuestionDto> CreateWithImageAsync(Guid studentId, string? text, byte[] image, string contentType, CancellationToken ct);
     Task<QuestionDto?> GetCurrentForStudentAsync(Guid studentId, CancellationToken ct);
     Task<QuestionDto> CancelAsync(Guid questionId, Guid studentId, CancellationToken ct);
 
     // Ortak
     Task<QuestionDto> GetAsync(Guid questionId, Guid userId, bool isAdmin, CancellationToken ct);
+    /// <summary>Soru fotoğrafı: sahibi öğrenci, çağrı alan eğitmen veya admin.</summary>
+    Task<QuestionImageFile> GetImageAsync(Guid questionId, Guid userId, bool isAdmin, CancellationToken ct);
     /// <summary>Oturumu bitirir; öğrenci veya eğitmen çağırabilir. Eğitmen tekrar müsait olur.</summary>
     Task<QuestionDto> CompleteAsync(Guid questionId, Guid userId, CancellationToken ct);
 

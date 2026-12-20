@@ -17,6 +17,7 @@ function navFor(user: CurrentUser | null): NavItem[] {
     case "Student":
       return [
         { to: "/student", label: "Soru sor", end: true },
+        { to: "/student/solve", label: "Fotoğrafla çöz" },
         { to: "/student/lessons", label: "Dersler" },
         { to: "/student/volunteers", label: "Gönüllüler" },
         { to: "/student/requests", label: "İsteklerim", badge: "requests" },

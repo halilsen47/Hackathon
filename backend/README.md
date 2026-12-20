@@ -89,6 +89,10 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 | GET | `/api/ratings/pending` | giriş yapmış | Puanlanmayı bekleyen oturumlar |
 | GET | `/api/sessions/active` | giriş yapmış | Kullanıcının canlı oturumu (yoksa 204) |
 | POST | `/api/mentor/chat` | Student | Yapay zeka kariyer mentorluğu sohbeti (geçmişi frontend gönderir) |
+| POST | `/api/questions/photo` | Student | Fotoğraflı soru (multipart `image` + isteğe bağlı `text`); metin kısaysa konu için fotoğraf yapay zekaya okutulur |
+| GET | `/api/questions/{id}/image` | sahibi / çağrı alan eğitmen / Admin | Soru fotoğrafı |
+| POST | `/api/solver/photo` | Student | Fotoğrafı çekilen soruyu yapay zeka ile çözme (multipart `image` JPEG/PNG/WEBP ≤ 5 MB, isteğe bağlı `note` ≤ 2000; fotoğraf saklanmaz) |
+| POST | `/api/solver/text` | Student | Yazılı soruyu (ya da okunan metnin düzeltilmiş halini) çözme |
 | GET | `/api/volunteers/{id}/ratings` | giriş yapmış | Gönüllünün aldığı yorumlar |
 | POST | `/api/private-requests` | Student | Gönüllüden birebir ders / mentorluk randevusu isteği (tarih-saat önerisiyle) |
 | GET | `/api/private-requests/mine?active=` | Student, Volunteer | Gönderilen / alınan istekler ve randevular |
@@ -123,7 +127,7 @@ Swagger'da **Authorize** butonuna giriş cevabındaki `accessToken` değerini ya
 - Gönüllü kaydında en az bir yetkinlik ve bir müsaitlik dilimi zorunlu. Ders adı müfredatta o kademede bulunmalı; saatler `"HH:mm"`, aynı gün içinde çakışamaz.
 - Öğrenci sınıfı kademeyle uyumlu olmalı (İlkokul 1-4, Ortaokul 5-8, Lise 9-12).
 - Onay akışı: `Pending → Approved | Rejected`, `Approved → Suspended`, `Rejected | Suspended → Approved`. Askıya alınan gönüllü `Offline` olur ve aramalardan düşer.
-- Hız sınırları (`appsettings.json` → `RateLimits`, dakika başına, aşılınca 429 + `Retry-After`): tüm API kullanıcı (yoksa IP) başına 120; auth uçları IP başına 10; soru gönderme 3; yazma işlemleri (ders açma, derse kayıt/çıkış, puanlama, profil ve durum güncelleme, özel ders isteği işlemleri, şikâyet, ihtiyaç ilanı, taahhüt) 20; mentorluk sohbeti 10. SignalR, `/health` ve Swagger genel sınırın dışında; oda metotlarının kendi saniyelik sınırları var.
+- Hız sınırları (`appsettings.json` → `RateLimits`, dakika başına, aşılınca 429 + `Retry-After`): tüm API kullanıcı (yoksa IP) başına 120; auth uçları IP başına 10; soru gönderme 3; yazma işlemleri (ders açma, derse kayıt/çıkış, puanlama, profil ve durum güncelleme, özel ders isteği işlemleri, şikâyet, ihtiyaç ilanı, taahhüt) 20; mentorluk sohbeti 10; soru çözümü (fotoğraf + yazılı ortak) 5. SignalR, `/health` ve Swagger genel sınırın dışında; oda metotlarının kendi saniyelik sınırları var.
 - 5 hatalı şifrede hesap 5 dk kilitlenir (423).
 - `ApprovedVolunteer` yetki politikası (`[Authorize(Policy = Policies.ApprovedVolunteer)]`) yalnızca onaylı gönüllüleri geçirir ve durumu her istekte veritabanından okur; kuyruk/çağrı uçları bunu kullanacak.
 

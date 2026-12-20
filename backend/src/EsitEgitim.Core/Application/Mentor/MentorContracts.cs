@@ -6,7 +6,7 @@ namespace EsitEgitim.Core.Application.Mentor;
 /// <param name="Role">"user" (öğrenci) veya "assistant" (önceki yapay zeka cevabı).</param>
 public record MentorChatMessage(
     [Required, RegularExpression("^(user|assistant)$", ErrorMessage = "Rol 'user' veya 'assistant' olmalı.")] string Role,
-    [Required, StringLength(1000, MinimumLength = 1)] string Content);
+    [Required, StringLength(4000, MinimumLength = 1)] string Content);
 
 /// <summary>
 /// Sohbet geçmişi sunucuda tutulmaz: frontend her istekte geçmişi (en fazla 20 mesaj) gönderir,

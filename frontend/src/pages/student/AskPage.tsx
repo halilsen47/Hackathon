@@ -1,6 +1,6 @@
 // Öğrenci: anlık soru sor (frontend-guide §6.3). Demonun ana akışı.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { questionApi, ratingsApi } from "../../api/endpoints";
 import { RatingDialog } from "../../components/Dialogs";
 import { PendingRatingsCard } from "../../components/LiveNotices";
@@ -15,6 +15,8 @@ const MAX = 2000;
 const WAITING = new Set(["Created", "Analyzing", "Matching", "Offered"]);
 
 export function AskPage() {
+  // "Fotoğrafla çöz" sayfasından gelindiyse okunan soru metni forma hazır gelir.
+  const prefill = (useLocation().state as { prefill?: string } | null)?.prefill ?? "";
   const [question, setQuestion] = useState<Question | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +58,7 @@ export function AskPage() {
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       {question && question.status !== "Cancelled"
         ? <QuestionStatusCard question={question} onChange={setQuestion} onReset={() => setQuestion(null)} />
-        : <AskForm onAsked={setQuestion} />}
+        : <AskForm key={prefill} onAsked={setQuestion} initial={prefill} />}
       <div className="mt-6 space-y-4">
         <PendingRatingsCard />
         <StudentAgenda />

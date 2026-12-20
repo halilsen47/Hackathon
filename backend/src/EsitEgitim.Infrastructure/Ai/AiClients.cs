@@ -19,7 +19,9 @@ public class AiOptions
     /// <summary>/analyze ve /rank için bekleme süresi (öğrenci bu sırada bekler).</summary>
     public int TimeoutSeconds { get; set; } = 8;
     /// <summary>/mentor/chat için bekleme süresi (cevap metni üretildiği için daha uzun).</summary>
-    public int MentorTimeoutSeconds { get; set; } = 30;
+    public int MentorTimeoutSeconds { get; set; } = 90;
+    /// <summary>/solve için bekleme süresi (fotoğraf okuma + çözüm).</summary>
+    public int SolveTimeoutSeconds { get; set; } = 60;
 }
 
 /// <summary>
@@ -56,6 +58,16 @@ public class MockAiClient(AppDbContext db) : IAiClient
             : "Yapay zeka mentoru şu an yanıt veremiyor. Biraz sonra tekrar dene ya da mentorluk veren gönüllüleri incele.";
         return Task.FromResult(new AiMentorChatResult(reply, matches.Select(m => m.Field).Distinct().ToList(), matches, "backend"));
     }
+
+    /// <summary>Yapay zeka servisine ulaşılamazken soru çözümü: çözüm yok, gönüllüye yönlendirme.</summary>
+    public Task<AiSolveResult> SolveAsync(AiSolveRequest request, CancellationToken ct) =>
+        Task.FromResult(new AiSolveResult(
+            request.ImageBase64 is null ? request.Text?.Trim() ?? "" : "",
+            null,
+            "",
+            "Yapay zeka şu an soruyu çözemiyor. Biraz sonra tekrar deneyebilir ya da soruyu gönüllü bir eğitmene sorabilirsin.",
+            false,
+            "backend"));
 
     private static readonly CultureInfo Tr = new("tr-TR");
     private static readonly char[] Separators = " \t\r\n.,;:!?()[]{}\"'/\\+-*=<>%^".ToCharArray();
@@ -145,6 +157,24 @@ public class HttpAiClient(
         }
     }
 
+    public async Task<AiSolveResult> SolveAsync(AiSolveRequest request, CancellationToken ct)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(_opt.SolveTimeoutSeconds));
+            using var response = await http.PostAsJsonAsync("solve", request, Json, timeout.Token);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<AiSolveResult>(Json, timeout.Token)
+                   ?? throw new JsonException("Boş cevap.");
+        }
+        catch (Exception ex) when (IsServiceError(ex, ct))
+        {
+            logger.LogWarning("Yapay zeka /solve çağrısı başarısız ({Error}); yedek cevap kullanılıyor.", ex.Message);
+            return await fallback.SolveAsync(request, ct);
+        }
+    }
+
     private CancellationTokenSource Timeout(CancellationToken ct)
     {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -183,7 +213,7 @@ public class HttpAiClient(
             response.EnsureSuccessStatusCode();
             var body = await response.Content.ReadFromJsonAsync<RankResponse>(Json, timeout.Token)
                        ?? throw new JsonException("Boş cevap.");
-            return body.Ranking;
+            return body.Ranking ?? throw new JsonException("Sıralama listesi yok.");
         }
         catch (Exception ex) when (IsServiceError(ex, ct))
         {

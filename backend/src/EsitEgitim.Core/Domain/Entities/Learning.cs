@@ -10,6 +10,8 @@ public class QuestionRequest
     public AppUser Student { get; set; } = null!;
 
     public string Text { get; set; } = string.Empty;
+    /// <summary>Soruya fotoğraf eklendi mi (fotoğrafın kendisi QuestionImage tablosunda).</summary>
+    public bool HasImage { get; set; }
 
     // Yapay zeka analiz sonucu
     public string? TopicCode { get; set; }
@@ -27,6 +29,19 @@ public class QuestionRequest
 
     /// <summary>Eşleşme skoruna göre sıralı teklif listesi.</summary>
     public List<QuestionOffer> Offers { get; set; } = [];
+}
+
+/// <summary>
+/// Soru fotoğrafı. Soru sorgularında baytlar yüklenmesin diye ayrı tabloda; yalnızca öğrenci,
+/// çağrı alan eğitmen ve admin görebilir.
+/// </summary>
+public class QuestionImage
+{
+    public Guid QuestionRequestId { get; set; }
+    public QuestionRequest QuestionRequest { get; set; } = null!;
+    public byte[] Data { get; set; } = [];
+    /// <summary>"image/jpeg", "image/png" veya "image/webp".</summary>
+    public string ContentType { get; set; } = string.Empty;
 }
 
 /// <summary>Bir anlık soru talebinin sıradaki eğitmene teklif edilmesi.</summary>

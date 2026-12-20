@@ -259,3 +259,13 @@ export interface Need {
   studentFirstName: string; studentLevel: EducationLevel | null; studentGrade: number | null; city: string | null;
   createdAt: string; isMine: boolean; pledges: Pledge[];
 }
+
+// ---------- Fotoğrafla soru çöz (yapay zeka ekibi, Halil'in backend uçları yazılıyor)
+export interface SolveResultDto {
+  recognizedText: string;   // fotoğraftan okunan soru
+  subject: string | null;
+  answer: string;           // kısa sonuç
+  explanation: string;      // Markdown + $formül$
+  confident: boolean;
+  source: "gemini" | "llm" | "fallback" | "backend";
+}

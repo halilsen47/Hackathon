@@ -102,8 +102,9 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
   }
 
+  const isForm = opts.body instanceof FormData; // dosya yükleme: tarayıcı sınırı (boundary) kendisi ekler
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  if (opts.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   const auth = tokenStore.get();
   if (auth) headers.Authorization = `Bearer ${auth.accessToken}`;
 
@@ -112,7 +113,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     res = await fetch(url, {
       method: opts.method ?? "GET",
       headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: isForm ? (opts.body as FormData) : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
     throw new ApiError(0, "Sunucuya ulaşılamadı. Backend çalışıyor mu? (http://localhost:5031)");
@@ -150,6 +151,7 @@ function defaultTitle(status: number): string {
     case 403: return "Bu işlem için yetkiniz yok.";
     case 404: return "Kayıt bulunamadı.";
     case 409: return "İşlem şu an yapılamıyor; sayfayı yenileyin.";
+    case 413: return "Dosya çok büyük.";
     case 423: return "Hesabınız geçici olarak kilitlendi.";
     case 429: return "Çok fazla istek gönderildi.";
     default: return "Sunucu hatası oluştu.";

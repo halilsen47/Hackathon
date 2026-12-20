@@ -62,7 +62,16 @@ public class QuestionService(
 
     // ---------------------------------------------------------------- Öğrenci
 
-    public async Task<QuestionDto> CreateAsync(Guid studentId, CreateQuestionRequest request, CancellationToken ct)
+    public Task<QuestionDto> CreateAsync(Guid studentId, CreateQuestionRequest request, CancellationToken ct) =>
+        CreateCoreAsync(studentId, request.Text.Trim(), null, ct);
+
+    public Task<QuestionDto> CreateWithImageAsync(Guid studentId, string? text, byte[] image, string contentType, CancellationToken ct) =>
+        CreateCoreAsync(studentId, (text ?? "").Trim(), new QuestionImageFile(image, contentType), ct);
+
+    /// <summary>Fotoğraflı soruda metin bundan kısaysa konu analizi için fotoğraf okutulur.</summary>
+    private const int MinAnalyzableText = 10;
+
+    private async Task<QuestionDto> CreateCoreAsync(Guid studentId, string text, QuestionImageFile? image, CancellationToken ct)
     {
         Guid questionId;
         using (await locks.AcquireAsync(studentId, ct))
@@ -76,15 +85,35 @@ public class QuestionService(
             var question = new QuestionRequest
             {
                 StudentId = studentId,
-                Text = request.Text.Trim(),
+                Text = text,
+                HasImage = image is not null,
                 Status = QuestionStatus.Analyzing
             };
             db.QuestionRequests.Add(question);
+            if (image is not null)
+                db.QuestionImages.Add(new QuestionImage { QuestionRequestId = question.Id, Data = image.Data, ContentType = image.ContentType });
             await db.SaveChangesAsync(ct);
             questionId = question.Id;
 
+            // 0) Fotoğraflı ve metni kısa soru: konu analizi için fotoğraftaki soru okunur
+            if (image is not null && text.Length < MinAnalyzableText)
+            {
+                var read = await ai.SolveAsync(new AiSolveRequest(Convert.ToBase64String(image.Data), image.ContentType,
+                    text.Length > 0 ? text : null, new AiSolveStudent(student.Level, student.Grade)), ct);
+                var recognized = (read.RecognizedText ?? "").Trim();
+                if (recognized.Length > 0)
+                {
+                    var combined = text.Length > 0 ? text + "\n" + recognized : recognized;
+                    question.Text = combined.Length > 4000 ? combined[..4000] : combined;
+                }
+                else if (text.Length == 0)
+                    question.Text = "Fotoğraftaki soru";
+            }
+
             // 1) Yapay zeka: konu ve zorluk
-            var analysis = await ai.AnalyzeAsync(new AnalyzeRequest(question.Text, student.Level, student.Grade), ct);
+            var analysis = question.Text.Length >= MinAnalyzableText
+                ? await ai.AnalyzeAsync(new AnalyzeRequest(question.Text, student.Level, student.Grade), ct)
+                : new AnalyzeResult(null, 3, 0);
             var topicCode = analysis.TopicCode is { } code
                             && await db.CurriculumTopics.AnyAsync(t => t.Code == code && t.Level == student.Level, ct)
                 ? code
@@ -160,6 +189,18 @@ public class QuestionService(
             && (q.StudentId == userId || q.Offers.Any(o => o.VolunteerId == userId && o.OfferedAt != null)), ct);
         if (!allowed) throw AppException.NotFound("Soru");
         return await LoadDtoAsync(questionId, ct);
+    }
+
+    public async Task<QuestionImageFile> GetImageAsync(Guid questionId, Guid userId, bool isAdmin, CancellationToken ct)
+    {
+        var allowed = isAdmin || await db.QuestionRequests.AnyAsync(q => q.Id == questionId
+            && (q.StudentId == userId || q.Offers.Any(o => o.VolunteerId == userId && o.OfferedAt != null)), ct);
+        if (!allowed) throw AppException.NotFound("Soru");
+        return await db.QuestionImages.AsNoTracking()
+                   .Where(i => i.QuestionRequestId == questionId)
+                   .Select(i => new QuestionImageFile(i.Data, i.ContentType))
+                   .FirstOrDefaultAsync(ct)
+               ?? throw AppException.NotFound("Soru fotoğrafı");
     }
 
     public async Task<QuestionDto> CompleteAsync(Guid questionId, Guid userId, CancellationToken ct)
@@ -493,7 +534,7 @@ public class QuestionService(
             offer.Id, q.Id, q.Text, q.TopicCode, q.Topic?.Topic, q.Topic?.Subject,
             profile.Level, profile.Grade, q.Difficulty,
             q.Student.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "",
-            profile.NeedsCaptions, offer.ExpiresAt!.Value);
+            profile.NeedsCaptions, offer.ExpiresAt!.Value, q.HasImage);
     }
 
     private async Task<QuestionDto> LoadDtoAsync(Guid questionId, CancellationToken ct)
@@ -514,6 +555,6 @@ public class QuestionService(
 
         return new QuestionDto(q.Id, q.Text, q.Status, q.TopicCode, q.Topic?.Topic, q.Topic?.Subject,
             q.Difficulty, q.AnalysisConfidence, q.Offers.Count(o => o.OfferedAt != null),
-            q.CreatedAt, q.ClosedAt, session);
+            q.CreatedAt, q.ClosedAt, session, q.HasImage);
     }
 }

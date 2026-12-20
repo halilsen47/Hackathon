@@ -1,9 +1,11 @@
 // Yapay zeka kariyer mentoru (frontend-guide §7.8). Sohbet geçmişini frontend tutar (sessionStorage).
+// Cevaplar uzun ve Markdown (başlık, liste, tablo, $formül$) gelir; 10-30 sn sürebilir.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { mentorApi, volunteerApi } from "../../api/endpoints";
 import { errorMessage } from "../../api/http";
 import type { MentorChatMessage, MentorChatReply, MentorSuggestion, VolunteerPublic } from "../../api/types";
+import { Markdown } from "../../components/Markdown";
 import { Alert, Badge, Button, PageHeader, Textarea } from "../../components/ui";
 import { cx } from "../../lib/cx";
 import { RequestDialog } from "../RequestsPages";
@@ -11,6 +13,7 @@ import { RequestDialog } from "../RequestsPages";
 interface Turn { message: MentorChatMessage; reply?: MentorChatReply }
 
 const STORE = "esit.mentorChat";
+const MAX_CHARS = 4000; // backend sınırı (mesaj başına)
 const EXAMPLES = ["Hangi bölüm bana uygun?", "Bilgisayar mühendisliği nasıl bir bölüm?", "Sayısal mı eşit ağırlık mı seçmeliyim?"];
 
 function loadTurns(): Turn[] {
@@ -23,16 +26,40 @@ export function MentorPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [request, setRequest] = useState<VolunteerPublic | null>(null);
+  const [elapsed, setElapsed] = useState(0);
   const endRef = useRef<HTMLDivElement>(null);
+  const chatId = useRef(0); // "Yeni sohbet"ten sonra gelen eski cevap yok sayılır
 
   useEffect(() => {
-    try { sessionStorage.setItem(STORE, JSON.stringify(turns)); } catch { /* yok say */ }
+    try {
+      if (turns.length) sessionStorage.setItem(STORE, JSON.stringify(turns));
+      else sessionStorage.removeItem(STORE);
+    } catch { /* yok say */ }
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns, busy]);
 
+  // Uzun cevaplarda geçen süreyi göster.
+  useEffect(() => {
+    if (!busy) return;
+    setElapsed(0);
+    const started = Date.now();
+    const id = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(id);
+  }, [busy]);
+
+  function newChat() {
+    chatId.current++;
+    try { sessionStorage.removeItem(STORE); } catch { /* yok say */ }
+    setTurns([]);
+    setText("");
+    setError(null);
+    setBusy(false);
+  }
+
   async function send(content: string) {
-    const msg = content.trim().slice(0, 1000);
+    const msg = content.trim().slice(0, MAX_CHARS);
     if (!msg || busy) return;
+    const id = chatId.current;
     const next = [...turns, { message: { role: "user" as const, content: msg } }];
     setTurns(next);
     setText("");
@@ -41,11 +68,13 @@ export function MentorPage() {
     try {
       // Her gönderimde son 20 mesaj; son mesaj "user".
       const reply = await mentorApi.chat({ messages: next.map((t) => t.message).slice(-20) });
+      if (id !== chatId.current) return;
       setTurns([...next, { message: { role: "assistant", content: reply.reply }, reply }]);
     } catch (err) {
+      if (id !== chatId.current) return;
       setError(errorMessage(err));
     } finally {
-      setBusy(false);
+      if (id === chatId.current) setBusy(false);
     }
   }
 
@@ -60,7 +89,7 @@ export function MentorPage() {
       <PageHeader
         title="Kariyer mentoru"
         subtitle="Bölüm ve meslek seçimi hakkında yapay zekaya danış; sana uygun gönüllü mentorlarla tanıştırsın."
-        actions={turns.length > 0 && <Button variant="ghost" onClick={() => { setTurns([]); setError(null); }}>Yeni sohbet</Button>}
+        actions={(turns.length > 0 || busy) && <Button variant="secondary" onClick={newChat}>+ Yeni sohbet</Button>}
       />
 
       <div className="flex-1 space-y-4">
@@ -77,10 +106,12 @@ export function MentorPage() {
 
         {turns.map((t, i) => (
           <div key={i} className={cx("flex", t.message.role === "user" ? "justify-end" : "justify-start")}>
-            <div className={cx("max-w-[85%] space-y-3", t.message.role === "user" && "text-right")}>
-              <div className={cx("inline-block whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-left", t.message.role === "user" ? "bg-brand-700 text-white" : "bg-white text-stone-800 ring-1 ring-stone-200")}>
-                {t.message.content}
-              </div>
+            <div className={cx("space-y-3", t.message.role === "user" ? "max-w-[85%] text-right" : "w-full")}>
+              {t.message.role === "user" ? (
+                <div className="inline-block whitespace-pre-wrap rounded-2xl bg-brand-700 px-4 py-2.5 text-left text-white">{t.message.content}</div>
+              ) : (
+                <div className="rounded-2xl bg-white px-5 py-4 ring-1 ring-stone-200"><Markdown>{t.message.content}</Markdown></div>
+              )}
               {t.reply && <ReplyExtras reply={t.reply} onRequest={openRequest} />}
             </div>
           </div>
@@ -89,7 +120,8 @@ export function MentorPage() {
         {busy && (
           <div className="flex items-center gap-2 text-sm text-stone-500">
             <span className="flex gap-1">{[0, 1, 2].map((d) => <span key={d} className="size-2 animate-bounce rounded-full bg-stone-400" style={{ animationDelay: `${d * 150}ms` }} />)}</span>
-            Mentor yazıyor…
+            Mentor yazıyor… {elapsed >= 3 && <span className="tabular-nums">({elapsed} sn)</span>}
+            {elapsed >= 8 && <span className="text-xs">Uzun cevaplar 30 saniyeyi bulabilir.</span>}
           </div>
         )}
         {error && <Alert>{error}</Alert>}
@@ -101,13 +133,16 @@ export function MentorPage() {
           aria-label="Mesajın"
           className="!min-h-11 flex-1 resize-none border-0 shadow-none focus:ring-0"
           rows={1}
-          maxLength={1000}
+          maxLength={MAX_CHARS}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(text); } }}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!busy) void send(text); } }}
           placeholder="Örn. Bilgisayarı seviyorum, hangi bölümü seçmeliyim?"
         />
-        <Button type="submit" disabled={busy || !text.trim()}>Gönder</Button>
+        <div className="flex flex-col items-end justify-between gap-1">
+          <Button type="submit" loading={busy} disabled={busy || !text.trim()}>{busy ? "Bekleniyor" : "Gönder"}</Button>
+          {text.length > MAX_CHARS - 500 && <span className="text-xs tabular-nums text-stone-500">{text.length}/{MAX_CHARS}</span>}
+        </div>
       </form>
 
       {request && <RequestDialog target={request} kind="Mentorship" onClose={() => setRequest(null)} />}

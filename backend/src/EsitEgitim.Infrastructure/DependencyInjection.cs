@@ -8,12 +8,14 @@ using EsitEgitim.Core.Application.Ratings;
 using EsitEgitim.Core.Application.Complaints;
 using EsitEgitim.Core.Application.Donations;
 using EsitEgitim.Core.Application.Mentor;
+using EsitEgitim.Core.Application.Solver;
 using EsitEgitim.Core.Application.PrivateRequests;
 using EsitEgitim.Infrastructure.Complaints;
 using EsitEgitim.Infrastructure.Donations;
 using EsitEgitim.Infrastructure.PrivateRequests;
 using EsitEgitim.Infrastructure.Ai;
 using EsitEgitim.Infrastructure.Mentor;
+using EsitEgitim.Infrastructure.Solver;
 using EsitEgitim.Infrastructure.Lessons;
 using EsitEgitim.Infrastructure.Live;
 using EsitEgitim.Infrastructure.Ratings;
@@ -74,6 +76,7 @@ public static class DependencyInjection
         services.AddScoped<ILessonService, LessonService>();
         services.AddScoped<IRatingService, RatingService>();
         services.AddScoped<IMentorService, MentorService>();
+        services.AddScoped<ISolverService, SolverService>();
         services.AddScoped<IComplaintService, ComplaintService>();
         services.AddScoped<IPrivateRequestService, PrivateRequestService>();
         services.AddScoped<IDonationService, DonationService>();
@@ -87,8 +90,8 @@ public static class DependencyInjection
             services.AddHttpClient<HttpAiClient>(c =>
             {
                 c.BaseAddress = new Uri(ai.BaseUrl.TrimEnd('/') + "/");
-                // Asıl süreler çağrı başına (AiOptions.TimeoutSeconds / MentorTimeoutSeconds); bu yalnızca üst sınır
-                c.Timeout = TimeSpan.FromSeconds(Math.Max(ai.TimeoutSeconds, ai.MentorTimeoutSeconds) + 5);
+                // Asıl süreler çağrı başına (AiOptions.*TimeoutSeconds); bu yalnızca üst sınır
+                c.Timeout = TimeSpan.FromSeconds(new[] { ai.TimeoutSeconds, ai.MentorTimeoutSeconds, ai.SolveTimeoutSeconds }.Max() + 5);
             });
             services.AddScoped<IAiClient>(sp => sp.GetRequiredService<HttpAiClient>());
         }

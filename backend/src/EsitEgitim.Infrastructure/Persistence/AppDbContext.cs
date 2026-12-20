@@ -15,6 +15,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CurriculumTopic> CurriculumTopics => Set<CurriculumTopic>();
     public DbSet<QuestionRequest> QuestionRequests => Set<QuestionRequest>();
     public DbSet<QuestionOffer> QuestionOffers => Set<QuestionOffer>();
+    public DbSet<QuestionImage> QuestionImages => Set<QuestionImage>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<SessionParticipant> SessionParticipants => Set<SessionParticipant>();
     public DbSet<PrivateRequest> PrivateRequests => Set<PrivateRequest>();
